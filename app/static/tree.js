@@ -3,7 +3,7 @@ import { LedTree3D } from "/static/led3d.js";
 import { mountCarolButton } from "/static/carol-button.js";
 
 const $ = (id) => document.getElementById(id);
-mountCarolButton();
+const carol = mountCarolButton({ song: "jingle" });
 const slug = decodeURIComponent(location.pathname.split("/").pop());
 let tree, led, kind = "ball", ornamentCount = 0, isOwner = false;
 const known = new Set(); // 이미 그린 오너먼트 id (내 POST 응답과 WS 이벤트가 겹쳐도 한 번만)
@@ -156,6 +156,7 @@ $("copy").addEventListener("click", async () => {
   }
   document.title = `${tree.title} | 오너먼트 트리`;
   $("title").textContent = tree.title;
+  carol.useSong(tree.carol);
   led = new LedTree3D($("tree"), {
     palette: tree.theme,
     onPick: () => { $("write-error").textContent = ""; },
@@ -174,7 +175,19 @@ $("copy").addEventListener("click", async () => {
   }
   if (isOwner) {
     $("share").hidden = false;
+    $("carol-pick-wrap").hidden = false;
     $("share-url").value = location.href;
+    const pick = $("carol-pick");
+    pick.value = tree.carol;
+    pick.addEventListener("change", async () => {
+      const prev = tree.carol;
+      try {
+        tree = { ...tree, ...(await api(`/api/trees/${encodeURIComponent(slug)}`, { method: "PATCH", json: { carol: pick.value } })) };
+        carol.useSong(tree.carol);
+      } catch {
+        pick.value = prev;
+      }
+    });
     if (tree.is_unlocked) loadMessages();
   }
 })();

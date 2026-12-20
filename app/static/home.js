@@ -114,7 +114,7 @@ async function showMember(me) {
     e.preventDefault();
     const f = new FormData(e.target);
     try {
-      const tree = await api("/api/trees", { method: "POST", json: { title: f.get("title"), theme: f.get("theme") } });
+      const tree = await api("/api/trees", { method: "POST", json: { title: f.get("title"), theme: f.get("theme"), carol: f.get("carol") } });
       location.href = `/t/${encodeURIComponent(tree.slug)}`;
     } catch (err) {
       $("create-error").textContent = err.message;

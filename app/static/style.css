@@ -79,6 +79,10 @@ button { cursor: pointer; }
 .share { display: flex; gap: 8px; }
 .share input { flex: 1; min-width: 0; height: 50px; border: 1px solid var(--line); border-radius: 999px; padding: 0 18px; background: transparent; color: var(--muted); }
 .share button { height: 50px; }
+.carol-pick { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.carol-pick[hidden] { display: none; }
+.carol-pick select { flex: 1; min-width: 0; height: 44px; border: 1px solid var(--line); border-radius: 999px; padding: 0 16px; background: transparent; color: inherit; }
+.carol-pick option { color: #111; }
 
 .sheet { background: var(--panel); border: 1px solid #ffd98a44; box-shadow: 0 0 40px #ffd98a18; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 14px; }
 .kinds { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }

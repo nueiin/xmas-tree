@@ -177,7 +177,8 @@ export class CarolPlayer {
     const ms = (t - this.ctx.currentTime + 1.2) * 1000;
     this._timer = setTimeout(() => {
       if (!this.playing) return;
-      this.index = (this.index + 1) % SONGS.length; // 다음 곡으로 이어서
+      // 곡이 정해져 있으면(트리 페이지) 같은 곡을 반복하고, 아니면 다음 곡으로 이어서
+      if (!this.fixed) this.index = (this.index + 1) % SONGS.length;
       this._schedule();
       this.onchange?.(true, SONGS[this.index]);
     }, ms);
@@ -208,6 +209,16 @@ export class CarolPlayer {
     }
     this.playing = false;
     if (notify) this.onchange?.(false, SONGS[this.index]);
+  }
+
+  /** 트리마다 고른 곡으로 고정한다. 모르는 id면 세 곡을 차례로 튼다. */
+  useSong(id) {
+    const i = SONGS.findIndex((s) => s.id === id);
+    this.fixed = i >= 0;
+    if (i >= 0 && i !== this.index) {
+      this.index = i;
+      if (this.playing) this.play(i);
+    }
   }
 
   toggle() { this.playing ? this.stop() : this.play(); }

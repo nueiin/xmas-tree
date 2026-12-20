@@ -39,6 +39,7 @@ class Tree(Base):
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(40))
     theme: Mapped[str] = mapped_column(String(20), default="warm")
+    carol: Mapped[str] = mapped_column(String(20), default="jingle", server_default="jingle")
     unlock_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

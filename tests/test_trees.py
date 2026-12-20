@@ -61,3 +61,16 @@ def test_owner_update_and_delete(client, auth, tree):
     assert res.json()["theme"] == "rainbow" and res.json()["title"] == "산타의 트리"
     assert client.delete(f"/api/trees/{slug}", headers=auth).status_code == 204
     assert client.get(f"/api/trees/{slug}").status_code == 404
+
+
+def test_tree_carol_choice(client, auth):
+    res = client.post("/api/trees", json={"title": "캐롤 트리"}, headers=auth)
+    assert res.status_code == 201 and res.json()["carol"] == "jingle"
+    slug = res.json()["slug"]
+    res = client.post("/api/trees", json={"title": "고요", "carol": "silent"}, headers=auth)
+    assert res.json()["carol"] == "silent"
+    res = client.patch(f"/api/trees/{slug}", json={"carol": "wish"}, headers=auth)
+    assert res.status_code == 200 and res.json()["carol"] == "wish"
+    assert client.get(f"/api/trees/{slug}").json()["carol"] == "wish"
+    res = client.patch(f"/api/trees/{slug}", json={"carol": "rock"}, headers=auth)
+    assert res.status_code == 422

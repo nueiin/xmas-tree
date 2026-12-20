@@ -4,8 +4,12 @@ import { CarolPlayer } from "/static/carol.js";
 
 const KO = { jingle: "징글벨", silent: "고요한 밤", wish: "We Wish You a Merry Christmas" };
 
-export function mountCarolButton() {
+export const CAROLS = KO;
+
+// song을 주면 그 곡만 반복한다(트리 주인이 고른 캐롤). 없으면 세 곡을 차례로 튼다.
+export function mountCarolButton({ song } = {}) {
   const player = new CarolPlayer();
+  player.useSong(song);
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "carol-btn";

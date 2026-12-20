@@ -44,6 +44,7 @@ def create_tree(body: TreeCreate, user: CurrentUser, db: DB, now: Now):
         owner_id=user.id,
         title=body.title,
         theme=body.theme,
+        carol=body.carol,
         unlock_at=next_unlock_at(now),
     )
     db.add(tree)

@@ -15,6 +15,9 @@ Nickname = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
 
 Theme = Annotated[str, Field(pattern=r"^(warm|rainbow|ice)$")]
 
+# 트리 페이지에서 재생할 캐롤. 프론트엔드 carol.js의 SONGS id와 같다.
+Carol = Annotated[str, Field(pattern=r"^(jingle|silent|wish)$")]
+
 
 class UTCModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -53,11 +56,13 @@ class TokenOut(BaseModel):
 class TreeCreate(BaseModel):
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
     theme: Theme = "warm"
+    carol: Carol = "jingle"
 
 
 class TreeUpdate(BaseModel):
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)] | None = None
     theme: Theme | None = None
+    carol: Carol | None = None
 
 
 class OrnamentPublic(UTCModel):
@@ -80,6 +85,7 @@ class TreeSummary(UTCModel):
     slug: str
     title: str
     theme: str
+    carol: str
     unlock_at: datetime
     created_at: datetime
     ornament_count: int = 0
