@@ -9,8 +9,8 @@ async function openPreview(t) {
   const data = await api(`/api/admin/trees/${encodeURIComponent(t.slug)}/preview`);
   $("preview-title").textContent = `${t.owner_nickname}님의 "${t.title}"`;
   $("preview-note").textContent = data.real
-    ? "내 트리라서 친구들이 남긴 진짜 메시지를 보여줘요. 다른 사람은 25일 전까지 볼 수 없어요."
-    : "다른 사람의 트리라서 메시지 내용은 예시 문구로 바꿔 보여줘요. 이름과 불빛 모양은 실제 그대로예요.";
+    ? "메시지가 열린 내 트리라서 진짜 메시지를 보여줘요."
+    : "메시지는 12월 25일 전까지 누구도, 트리 주인도 볼 수 없어서 예시 문구로 보여줘요. 이름과 불빛 모양은 실제 그대로예요.";
   $("messages").replaceChildren(
     ...(data.messages.length
       ? data.messages.map((m) =>

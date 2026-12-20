@@ -1,11 +1,13 @@
 """관리자 전용 API. ADMIN_USER_IDS에 넣은 사용자만 쓸 수 있다."""
 
 from datetime import datetime
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import func, select
 
+from app.core.clock import as_utc, get_now
 from app.deps import DB, AdminUser, TreeDep
 from app.models import Ornament, OrnamentKind, Tree, User
 
@@ -44,7 +46,7 @@ class PreviewMessage(BaseModel):
 
 
 class PreviewOut(BaseModel):
-    real: bool  # 진짜 메시지인지(관리자 본인 트리), 예시 문구인지
+    real: bool  # 진짜 메시지인지, 예시 문구인지
     messages: list[PreviewMessage]
 
 
@@ -74,10 +76,11 @@ def all_trees(admin: AdminUser, db: DB):
 
 
 @router.get("/trees/{slug}/preview", response_model=PreviewOut)
-def preview(tree: TreeDep, admin: AdminUser):
+def preview(tree: TreeDep, admin: AdminUser, now: Annotated[datetime, Depends(get_now)]):
     """크리스마스에 열릴 메시지 화면을 미리 본다.
-    관리자 본인 트리는 진짜 메시지를, 다른 사람 트리는 개인 메시지를 보호하려고 예시 문구를 돌려준다."""
-    real = tree.owner_id == admin.id
+    25일 전에는 관리자 본인 트리라도 메시지를 열지 않고 예시 문구를 돌려준다.
+    열린 뒤에도 진짜 메시지는 관리자 본인 트리에서만 보인다."""
+    real = tree.owner_id == admin.id and now >= as_utc(tree.unlock_at)
     return PreviewOut(
         real=real,
         messages=[
