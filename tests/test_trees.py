@@ -74,3 +74,15 @@ def test_tree_carol_choice(client, auth):
     assert client.get(f"/api/trees/{slug}").json()["carol"] == "wish"
     res = client.patch(f"/api/trees/{slug}", json={"carol": "rock"}, headers=auth)
     assert res.status_code == 422
+
+
+def test_tree_page_has_link_preview_tags(client, auth):
+    slug = client.post("/api/trees", json={"title": '<b>"우리" 트리</b>'}, headers=auth).json()["slug"]
+    html = client.get(f"/t/{slug}", headers={"x-forwarded-proto": "https"}).text
+    assert 'property="og:title" content="산타님의 크리스마스 트리 🎄 &lt;b&gt;&quot;우리&quot; 트리&lt;/b&gt;"' in html
+    assert 'property="og:image" content="https://testserver/static/og.png"' in html
+    assert "<b>" not in html.split("</head>")[0]
+    # 없는 트리와 홈도 기본 미리보기로 열린다
+    assert 'property="og:title" content="오너먼트 트리"' in client.get("/t/nope").text
+    assert 'property="og:image"' in client.get("/").text
+    assert client.get("/static/og.png").status_code == 200
