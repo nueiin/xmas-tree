@@ -125,12 +125,29 @@ POST /api/trees/Xk3p9QaZ/ornaments
 
 ## 실행하기
 
+### 환경 변수 (.env)
+
+프로젝트 폴더에 `.env` 파일을 만들고 아래 값을 채웁니다. 이 파일은 비밀 값이 들어가므로 `.gitignore`로 저장소에서 제외됩니다. 아무것도 넣지 않아도 SQLite와 이메일 로그인으로 동작합니다.
+
+```dotenv
+# 32자 이상 임의 문자열: python -c "import secrets; print(secrets.token_urlsafe(48))"
+JWT_SECRET=
+# 기본값 sqlite:///./xmas.db
+# DATABASE_URL=postgresql+psycopg://user:pass@host:5432/db
+# REDIS_URL=redis://localhost:6379/0
+UNLOCK_TIMEZONE=Asia/Seoul
+
+# 카카오 로그인. 비워 두면 카카오 버튼이 숨겨집니다.
+KAKAO_REST_API_KEY=
+KAKAO_CLIENT_SECRET=
+KAKAO_REDIRECT_URI=http://localhost:8000/api/auth/kakao/callback
+```
+
 ### 로컬 (SQLite)
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env          # JWT_SECRET을 32자 이상 임의 값으로 바꾸세요
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
@@ -140,7 +157,6 @@ http://localhost:8000 에서 화면을, http://localhost:8000/docs 에서 API를
 ### Docker Compose (PostgreSQL + Redis)
 
 ```bash
-cp .env.example .env
 docker compose up --build
 ```
 

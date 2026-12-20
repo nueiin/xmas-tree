@@ -1,4 +1,11 @@
+import os
 from datetime import datetime, timezone
+
+# 개발자의 .env(실제 카카오 키 등)가 테스트에 섞이지 않게, 앱을 불러오기 전에 덮어쓴다.
+# 환경 변수가 .env 파일보다 우선한다.
+os.environ["KAKAO_REST_API_KEY"] = ""
+os.environ["KAKAO_CLIENT_SECRET"] = ""
+os.environ.pop("REDIS_URL", None)
 
 import pytest
 from fastapi.testclient import TestClient
