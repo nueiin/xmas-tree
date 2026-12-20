@@ -42,7 +42,7 @@ class Settings(BaseSettings):
         """SQLite(로컬 개발·테스트)가 아닌 DB를 쓰는데 JWT 비밀키가 기본값이거나 짧으면 시작하지 않는다.
         기본값으로 배포하면 누구나 토큰을 위조해 남의 트리 메시지를 열어볼 수 있기 때문이다."""
         if not self.database_url.startswith("sqlite") and (
-            self.jwt_secret == DEFAULT_JWT_SECRET or len(self.jwt_secret) < 32
+            self.jwt_secret.startswith("change-me") or len(self.jwt_secret) < 32
         ):
             raise ValueError("운영 DB를 쓸 때는 JWT_SECRET을 32자 이상 임의 문자열로 설정해야 합니다")
         return self
