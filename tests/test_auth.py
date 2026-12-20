@@ -38,3 +38,14 @@ def test_me_requires_valid_token(client, auth):
     assert client.get("/api/auth/me", headers=auth).json()["nickname"] == "산타"
     assert client.get("/api/auth/me").status_code == 401
     assert client.get("/api/auth/me", headers={"Authorization": "Bearer nope"}).status_code == 401
+
+
+def test_login_is_rate_limited(client):
+    from app.core.config import get_settings
+
+    limit = get_settings().login_rate_limit
+    for _ in range(limit):
+        res = client.post("/api/auth/login", data={"username": "nobody@x.com", "password": "wrongpass"})
+        assert res.status_code == 401
+    res = client.post("/api/auth/login", data={"username": "nobody@x.com", "password": "wrongpass"})
+    assert res.status_code == 429

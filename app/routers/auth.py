@@ -7,6 +7,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 
 from app.core.config import get_settings
+from app.core.ratelimit import get_rate_limiter
 from app.core.kakao import KakaoClient, KakaoError, authorize_url, get_kakao_client
 from app.core.security import create_access_token, hash_password, verify_password
 from app.deps import DB, CurrentUser
@@ -46,7 +47,19 @@ def signup(body: SignupIn, db: DB):
     return _user_out(user)
 
 
-@router.post("/login", response_model=TokenOut)
+def login_rate_limit(request: Request) -> None:
+    """같은 IP에서 비밀번호를 계속 대입해 보지 못하게 로그인 시도 횟수를 제한한다."""
+    s = get_settings()
+    ip = request.client.host if request.client else "unknown"
+    if not get_rate_limiter().hit(f"login:{ip}", s.login_rate_limit, s.login_rate_window_seconds):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="로그인 시도가 너무 많아요. 잠시 후에 다시 시도해 주세요",
+            headers={"Retry-After": str(s.login_rate_window_seconds)},
+        )
+
+
+@router.post("/login", response_model=TokenOut, dependencies=[Depends(login_rate_limit)])
 def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DB):
     """OAuth2 password flow. Swagger의 Authorize 버튼에서 username 칸에 이메일을 넣으면 된다."""
     user = db.scalar(select(User).where(User.email == form.username.lower()))

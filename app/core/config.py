@@ -1,8 +1,11 @@
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+DEFAULT_JWT_SECRET = "change-me-in-production"
 
 
 class Settings(BaseSettings):
@@ -14,7 +17,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./xmas.db"
     redis_url: str | None = None  # 설정하면 Redis 기반 rate limit 사용
 
-    jwt_secret: str = "change-me-in-production"
+    jwt_secret: str = DEFAULT_JWT_SECRET
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24
 
@@ -31,6 +34,18 @@ class Settings(BaseSettings):
     max_ornaments_per_tree: int = 100
     ornament_rate_limit: int = 5  # 윈도우당 허용 횟수
     ornament_rate_window_seconds: int = 60
+    login_rate_limit: int = 10  # 같은 IP의 로그인 시도 허용 횟수
+    login_rate_window_seconds: int = 300
+
+    @model_validator(mode="after")
+    def require_real_secret(self):
+        """SQLite(로컬 개발·테스트)가 아닌 DB를 쓰는데 JWT 비밀키가 기본값이거나 짧으면 시작하지 않는다.
+        기본값으로 배포하면 누구나 토큰을 위조해 남의 트리 메시지를 열어볼 수 있기 때문이다."""
+        if not self.database_url.startswith("sqlite") and (
+            self.jwt_secret == DEFAULT_JWT_SECRET or len(self.jwt_secret) < 32
+        ):
+            raise ValueError("운영 DB를 쓸 때는 JWT_SECRET을 32자 이상 임의 문자열로 설정해야 합니다")
+        return self
 
     @field_validator("database_url")
     @classmethod
