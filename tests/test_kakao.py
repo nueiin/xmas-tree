@@ -126,3 +126,16 @@ def test_login_from_other_host_moves_to_callback_host(client, kakao_on, monkeypa
     assert res.status_code == 307
     assert res.headers["location"] == "https://tree.example.com/api/auth/kakao/login"
     assert "kakao_oauth_state" not in res.cookies
+
+
+def test_default_nickname_is_replaced_once_kakao_shares_it(client, kakao_on, fake_kakao):
+    fake_kakao.profile = KakaoProfile(id=42, nickname=None, email=None)
+    state = start_login(client)["state"][0]
+    res = client.get(f"/api/auth/kakao/callback?code=a&state={state}", follow_redirects=False)
+    token = res.headers["location"].split("#token=")[1]
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"}).json()["nickname"] == "카카오 사용자"
+
+    fake_kakao.profile = KakaoProfile(id=42, nickname="혜진", email=None)
+    state = start_login(client)["state"][0]
+    client.get(f"/api/auth/kakao/callback?code=b&state={state}", follow_redirects=False)
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"}).json()["nickname"] == "혜진"

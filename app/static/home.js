@@ -51,6 +51,7 @@ async function showGuest() {
     try {
       if (signup) {
         await api("/api/auth/signup", {
+          method: "POST",
           json: { email: f.get("email"), password: f.get("password"), nickname: f.get("nickname") },
           token: null,
         });

@@ -18,7 +18,9 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = "GET", json, form, token = auth.get() } = {}) {
+export async function api(path, { method, json, form, token = auth.get() } = {}) {
+  // 보낼 본문이 있으면 따로 적지 않아도 POST로 보낸다 (GET에는 본문을 실을 수 없다)
+  method ??= json !== undefined || form ? "POST" : "GET";
   const headers = {};
   let body;
   if (json !== undefined) {

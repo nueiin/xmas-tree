@@ -18,6 +18,7 @@ from app.schemas import ProvidersOut, SignupIn, TokenOut, UserOut
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 STATE_COOKIE = "kakao_oauth_state"
+DEFAULT_KAKAO_NICKNAME = "카카오 사용자"
 
 
 def _user_out(user: User) -> UserOut:
@@ -131,11 +132,15 @@ async def kakao_callback(
         return _finish("/?login_error=kakao_failed")
 
     user = db.scalar(select(User).where(User.kakao_id == profile.id))
+    if user is not None and user.nickname == DEFAULT_KAKAO_NICKNAME and profile.nickname:
+        # 닉네임 동의 없이 가입했다가 나중에 동의한 경우, 기본 이름을 카카오 닉네임으로 바꾼다
+        user.nickname = profile.nickname.strip()[:20] or DEFAULT_KAKAO_NICKNAME
+        db.commit()
     if user is None:
         email = profile.email.lower() if profile.email else None
         if email and db.scalar(select(User.id).where(User.email == email)):
             email = None  # 같은 이메일의 기존 계정과 자동으로 합치지 않는다
-        nickname = (profile.nickname or "카카오 사용자").strip()[:20] or "카카오 사용자"
+        nickname = (profile.nickname or DEFAULT_KAKAO_NICKNAME).strip()[:20] or DEFAULT_KAKAO_NICKNAME
         user = User(kakao_id=profile.id, email=email, nickname=nickname)
         db.add(user)
         db.commit()
