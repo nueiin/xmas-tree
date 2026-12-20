@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오너먼트 트리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">오너먼트 트리</a>
+  <nav><a href="/" style="color: inherit; text-decoration: none">내 트리</a></nav>
+</header>
+<main class="page">
+  <div class="art">
+    <canvas class="tree3d" id="tree" tabindex="0" aria-label="3D 크리스마스 트리. 드래그하거나 방향키로 돌려 볼 수 있어요"></canvas>
+    <p class="hint" id="rotate-hint">드래그해서 트리를 돌려보세요</p>
+    <p class="hint" id="pick-hint" hidden>트리를 돌려서 불빛을 달 자리를 눌러 주세요</p>
+  </div>
+  <aside>
+    <div>
+      <div class="eyebrow">MERRY CHRISTMAS</div>
+      <h1 id="title" class="glow">트리를 불러오는 중…</h1>
+      <div class="muted" id="count" style="margin-top:8px"></div>
+    </div>
+    <div class="countdown" id="countdown">
+      <div class="muted" style="font-size:13px" id="countdown-label">메시지 공개까지</div>
+      <div class="units">
+        <div><b id="cd-d">-</b><small>DAYS</small></div>
+        <div><b id="cd-h">-</b><small>HOURS</small></div>
+        <div><b id="cd-m">-</b><small>MIN</small></div>
+        <div><b id="cd-s">-</b><small>SEC</small></div>
+      </div>
+    </div>
+    <div class="share" id="share" hidden>
+      <input id="share-url" readonly aria-label="공유 링크">
+      <button class="btn btn-ghost" id="copy" type="button">링크 복사</button>
+    </div>
+    <span class="viewers" id="viewers" hidden></span>
+    <button class="btn btn-gold" id="open-form" type="button">불빛 하나 달아주기</button>
+
+    <form class="sheet" id="write" hidden>
+      <h2 style="font-size:24px">어떤 불빛을 달까요?</h2>
+      <div class="kinds" role="radiogroup" aria-label="오너먼트 종류" id="kinds"></div>
+      <label class="field">닉네임<input name="author_name" required maxlength="20"></label>
+      <label class="field">메시지<textarea name="message" rows="4" required maxlength="500"></textarea></label>
+      <div class="hint-row"><span>12월 25일에 트리 주인만 볼 수 있어요</span><span id="len">0/500</span></div>
+      <p class="error" id="write-error" role="alert"></p>
+      <div class="row">
+        <button class="btn btn-ghost" type="button" id="cancel">취소</button>
+        <button class="btn btn-gold" id="submit" style="flex:1">볼 불빛 달기</button>
+      </div>
+    </form>
+  </aside>
+  <section id="opened" style="width:100%;display:flex;flex-direction:column;gap:12px" hidden>
+    <h2 class="glow" style="font-size:26px">불빛에 담긴 메시지</h2>
+    <div class="messages" id="messages"></div>
+  </section>
+</main>
+<script type="module" src="/static/tree.js"></script>
+</body>
+</html>

@@ -1,0 +1,377 @@
+// 3D LED 크리스마스 트리 렌더러 (의존성 없음, Canvas 2D + 직접 만든 원근 투영)
+//
+// 좌표계: 트리 밑동 중심이 원점, 위쪽이 +y. 높이 h는 0(밑) ~ 1(꼭대기),
+// 각도 angle은 0~360도(정면이 0). 오너먼트는 원뿔 표면의 (height, angle)로 저장한다.
+// 같은 상수를 백엔드 검증(app/schemas.py)이 쓴다.
+
+export const CONE = { minHeight: 0.06, maxHeight: 0.9, baseRadius: 0.42 };
+
+export const KIND_COLORS = {
+  ball: ["#ff5a6e", "#ff9aa8"],
+  star: ["#ffd25a", "#fff0b8"],
+  bell: ["#f0b43c", "#ffe29a"],
+  candy: ["#ff7aa8", "#ffffff"],
+  gift: ["#5b8ff0", "#b8d2ff"],
+  snowflake: ["#bfe6ff", "#ffffff"],
+};
+export const PALETTES = {
+  warm: ["#fff1c9", "#ffd98a", "#ffe9b0", "#ffc870"],
+  rainbow: ["#ffd98a", "#ff9fb5", "#9fd8ff", "#b8f5a6", "#fff1c9"],
+  ice: ["#e6f4ff", "#b9e1ff", "#ffffff", "#cfe9ff"],
+};
+
+function mulberry32(seed) {
+  return () => {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export const radiusAt = (h) => CONE.baseRadius * (1 - h / 0.98);
+
+export function surfacePoint(height, angleDeg) {
+  const a = (angleDeg * Math.PI) / 180;
+  const r = radiusAt(height);
+  return { x: Math.sin(a) * r, y: height, z: Math.cos(a) * r };
+}
+
+// 미리 그린 빛망울 스프라이트 (색마다 한 번)
+const spriteCache = new Map();
+function glowSprite(color, size = 64) {
+  const key = color + size;
+  if (spriteCache.has(key)) return spriteCache.get(key);
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  const grd = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  grd.addColorStop(0, "#ffffff");
+  grd.addColorStop(0.12, color);
+  grd.addColorStop(0.35, color + "88");
+  grd.addColorStop(1, color + "00");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, size, size);
+  spriteCache.set(key, c);
+  return c;
+}
+
+export class LedTree3D {
+  /**
+   * @param {HTMLCanvasElement} canvas
+   * @param {{palette?: string, ornaments?: Array, autoRotate?: boolean, background?: string,
+   *          onOrnamentClick?: Function, pickMode?: boolean, onPick?: Function}} opts
+   */
+  constructor(canvas, opts = {}) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.opts = { palette: "warm", autoRotate: true, background: "#0a0f1f", ...opts };
+    this.ornaments = opts.ornaments || [];
+    this.yaw = 0.35;
+    this.pitch = -0.18;
+    this.vel = 0;
+    this.pick = null; // 선택한 위치 {height, angle}
+    this.highlight = null; // 말풍선을 띄울 오너먼트 id
+    this.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.buildLights();
+    this.bindInput();
+    this.resize();
+    this._ro = new ResizeObserver(() => this.resize());
+    this._ro.observe(canvas);
+    this._raf = requestAnimationFrame((t) => this.frame(t));
+  }
+
+  destroy() {
+    cancelAnimationFrame(this._raf);
+    this._ro.disconnect();
+  }
+
+  setOrnaments(list) { this.ornaments = list; }
+  addOrnament(o) { this.ornaments = [...this.ornaments.filter((x) => x.id !== o.id), o]; o._born = performance.now(); }
+  removeOrnament(id) { this.ornaments = this.ornaments.filter((o) => o.id !== id); }
+  setPickMode(on) { this.opts.pickMode = on; if (!on) this.pick = null; }
+
+  /** 지금 화면 정면에 보이는 자리를 고른다(키보드 사용자도 바로 달 수 있게). */
+  pickFront(height = 0.45) {
+    let best = null;
+    for (let a = 0; a < 360; a += 3) {
+      const p = this.project(surfacePoint(height, a));
+      if (!best || p.z > best.z) best = { z: p.z, angle: a };
+    }
+    this.pick = { height, angle: best.angle };
+    this.opts.onPick?.(this.pick);
+    return this.pick;
+  }
+
+  buildLights() {
+    const rnd = mulberry32(2026);
+    const cols = PALETTES[this.opts.palette] || PALETTES.warm;
+    const lights = [];
+    // 나선형 전구 줄 3가닥
+    for (let s = 0; s < 3; s++) {
+      const n = 70;
+      for (let i = 0; i < n; i++) {
+        const t = i / n;
+        const h = 0.04 + t * 0.86;
+        const ang = (t * 5.5 + s / 3) * 360;
+        lights.push({ ...surfacePoint(h, ang), r: 1.03, color: cols[(i + s) % cols.length], phase: rnd() * 6.28, speed: 1.5 + rnd() * 2 });
+      }
+    }
+    // 가지 사이사이 흩뿌린 전구
+    for (let i = 0; i < 90; i++) {
+      const h = Math.sqrt(rnd()) * 0.88;
+      const ang = rnd() * 360;
+      const p = surfacePoint(h, ang);
+      const inset = 0.75 + rnd() * 0.25;
+      lights.push({ x: p.x * inset, y: p.y, z: p.z * inset, r: 1, color: cols[i % cols.length], phase: rnd() * 6.28, speed: 1 + rnd() * 3 });
+    }
+    // 잎(어두운 초록 점): 원뿔의 부피감을 만든다
+    const needles = [];
+    for (let i = 0; i < 1400; i++) {
+      const h = Math.pow(rnd(), 0.8) * 0.92;
+      const ang = rnd() * 360;
+      const p = surfacePoint(h, ang);
+      const inset = 0.55 + rnd() * 0.5;
+      needles.push({ x: p.x * inset, y: p.y - rnd() * 0.03, z: p.z * inset, shade: rnd() });
+    }
+    this.lights = lights;
+    this.needles = needles;
+  }
+
+  resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const { width, height } = this.canvas.getBoundingClientRect();
+    this.w = Math.max(1, width);
+    this.h = Math.max(1, height);
+    this.canvas.width = Math.round(this.w * dpr);
+    this.canvas.height = Math.round(this.h * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.scale = Math.min(this.w * 0.95, this.h * 0.82);
+  }
+
+  project(p) {
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
+    let x = p.x * cy + p.z * sy;
+    let z = -p.x * sy + p.z * cy;
+    let y = p.y - 0.47;
+    const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    const y2 = y * cp - z * sp;
+    const z2 = y * sp + z * cp;
+    const cam = 2.6;
+    const f = cam / (cam - z2);
+    return { sx: this.w / 2 + x * f * this.scale, sy: this.h * 0.55 - y2 * f * this.scale, z: z2, f };
+  }
+
+  bindInput() {
+    const c = this.canvas;
+    let dragging = false, lastX = 0, moved = 0;
+    c.style.touchAction = "pan-y";
+    c.addEventListener("pointerdown", (e) => {
+      dragging = true; lastX = e.clientX; moved = 0; this.vel = 0;
+      c.setPointerCapture(e.pointerId);
+    });
+    c.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      lastX = e.clientX; moved += Math.abs(dx);
+      this.yaw += dx * 0.01;
+      this.vel = dx * 0.01;
+      this.lastInteract = performance.now();
+    });
+    c.addEventListener("pointerup", (e) => {
+      dragging = false;
+      if (moved < 6) this.handleTap(e);
+    });
+    c.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") this.yaw -= 0.2;
+      if (e.key === "ArrowRight") this.yaw += 0.2;
+      this.lastInteract = performance.now();
+    });
+  }
+
+  handleTap(e) {
+    const r = this.canvas.getBoundingClientRect();
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+    if (this.opts.pickMode) {
+      // 원뿔 앞면을 촘촘히 훑어 화면 좌표가 가장 가까운 (높이, 각도)를 찾는다
+      let best = null;
+      for (let h = CONE.minHeight; h <= CONE.maxHeight; h += 0.01) {
+        for (let a = 0; a < 360; a += 3) {
+          const p = this.project(surfacePoint(h, a));
+          if (p.z < 0) continue;
+          const d = (p.sx - mx) ** 2 + (p.sy - my) ** 2;
+          if (!best || d < best.d) best = { d, height: +h.toFixed(3), angle: a };
+        }
+      }
+      if (best && best.d < 30 ** 2) {
+        this.pick = { height: best.height, angle: best.angle };
+        this.opts.onPick?.(this.pick);
+      } else {
+        this.opts.onPickMiss?.();
+      }
+      return;
+    }
+    let hit = null;
+    for (const o of this.ornaments) {
+      const p = this.project(surfacePoint(o.height, o.angle));
+      const rad = 10 * p.f + 6;
+      const d = (p.sx - mx) ** 2 + (p.sy - my) ** 2;
+      if (d < rad * rad && (!hit || p.z > hit.z)) hit = { o, z: p.z };
+    }
+    if (hit) {
+      this.highlight = { id: hit.o.id, until: performance.now() + 2500 };
+      this.opts.onOrnamentClick?.(hit.o);
+    }
+  }
+
+  frame(t) {
+    this._raf = requestAnimationFrame((tt) => this.frame(tt));
+    const idle = !this.lastInteract || t - this.lastInteract > 2500;
+    if (!this.reduced) {
+      this.yaw += this.vel;
+      this.vel *= 0.92;
+      if (this.opts.autoRotate && idle && Math.abs(this.vel) < 0.001) this.yaw += 0.004;
+    }
+    this.draw(this.reduced ? 0 : t / 1000);
+  }
+
+  draw(time) {
+    const g = this.ctx;
+    g.globalCompositeOperation = "source-over";
+    g.fillStyle = this.opts.background;
+    g.fillRect(0, 0, this.w, this.h);
+
+    // 바닥 그림자와 줄기
+    const base = this.project({ x: 0, y: 0, z: 0 });
+    g.fillStyle = "rgba(0,0,0,.35)";
+    g.beginPath();
+    g.ellipse(base.sx, base.sy + 6, this.scale * 0.36, this.scale * 0.05, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#2a1b10";
+    g.fillRect(base.sx - this.scale * 0.03, base.sy - this.scale * 0.02, this.scale * 0.06, this.scale * 0.07);
+
+    // 잎: 뒤에서 앞으로
+    const pts = this.needles.map((n) => ({ n, p: this.project(n) })).sort((a, b) => a.p.z - b.p.z);
+    for (const { n, p } of pts) {
+      const light = 0.35 + 0.65 * ((p.z + 0.45) / 0.9);
+      const gch = Math.round((55 + n.shade * 60) * light);
+      g.fillStyle = `rgb(${Math.round(gch * 0.35)},${gch},${Math.round(gch * 0.6)})`;
+      const s = (2 + n.shade * 2.2) * p.f * (this.scale / 360);
+      g.beginPath();
+      g.arc(p.sx, p.sy, s, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // 전구와 오너먼트를 깊이순으로 함께 그린다
+    const items = [];
+    for (const l of this.lights) items.push({ kind: "light", l, p: this.project(l) });
+    for (const o of this.ornaments) items.push({ kind: "orn", o, p: this.project(surfacePoint(o.height, o.angle)) });
+    items.sort((a, b) => a.p.z - b.p.z);
+
+    for (const it of items) {
+      const depth = (it.p.z + 0.45) / 0.9; // 0 뒤 ~ 1 앞
+      if (it.kind === "light") {
+        const tw = 0.55 + 0.45 * Math.sin(time * it.l.speed + it.l.phase);
+        const a = (0.15 + 0.85 * depth) * (0.35 + 0.65 * tw);
+        const k = it.p.f * (this.scale / 360);
+        const size = (5 + 4 * depth) * k;
+        g.globalCompositeOperation = "lighter";
+        g.globalAlpha = a * 0.7;
+        g.drawImage(glowSprite(it.l.color), it.p.sx - size, it.p.sy - size, size * 2, size * 2);
+        g.globalAlpha = a;
+        g.fillStyle = it.l.color;
+        g.beginPath();
+        g.arc(it.p.sx, it.p.sy, (0.9 + 0.9 * depth) * k, 0, Math.PI * 2);
+        g.fill();
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = "source-over";
+      } else {
+        this.drawOrnament(it.o, it.p, depth, time);
+      }
+    }
+
+    // 꼭대기 별
+    const top = this.project({ x: 0, y: 0.98, z: 0 });
+    g.globalCompositeOperation = "lighter";
+    const pulse = 1 + 0.12 * Math.sin(time * 2);
+    const ss = this.scale * 0.1 * pulse;
+    g.drawImage(glowSprite("#ffd98a", 96), top.sx - ss, top.sy - ss, ss * 2, ss * 2);
+    g.globalCompositeOperation = "source-over";
+    this.drawStar(top.sx, top.sy, this.scale * 0.045, "#fff3cf");
+
+    // 고른 위치 표시
+    if (this.opts.pickMode && this.pick) {
+      const p = this.project(surfacePoint(this.pick.height, this.pick.angle));
+      g.strokeStyle = "#ffd98a";
+      g.setLineDash([4, 4]);
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(p.sx, p.sy, 14 * p.f, 0, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([]);
+    }
+
+    // 말풍선
+    if (this.highlight && performance.now() < this.highlight.until) {
+      const o = this.ornaments.find((x) => x.id === this.highlight.id);
+      if (o) this.drawBubble(this.project(surfacePoint(o.height, o.angle)), `${o.author_name}님이 달았어요`);
+    }
+  }
+
+  drawOrnament(o, p, depth, time) {
+    const g = this.ctx;
+    const [c1, c2] = KIND_COLORS[o.kind] || KIND_COLORS.ball;
+    let r = (7 + 3 * depth) * p.f * (this.scale / 360);
+    if (o._born) {
+      const k = Math.min(1, (performance.now() - o._born) / 500);
+      r *= k < 1 ? 1.4 * Math.sin(k * Math.PI * 0.75) + k * 0.3 : 1;
+    }
+    const dim = 0.45 + 0.55 * depth;
+    g.globalAlpha = dim;
+    g.globalCompositeOperation = "lighter";
+    g.drawImage(glowSprite(c1), p.sx - r * 3, p.sy - r * 3, r * 6, r * 6);
+    g.globalCompositeOperation = "source-over";
+    if (o.kind === "star") {
+      this.drawStar(p.sx, p.sy, r * 1.3, c2);
+    } else {
+      const grd = g.createRadialGradient(p.sx - r * 0.35, p.sy - r * 0.35, r * 0.1, p.sx, p.sy, r);
+      grd.addColorStop(0, c2);
+      grd.addColorStop(0.5, c1);
+      grd.addColorStop(1, "#000000aa");
+      g.fillStyle = grd;
+      g.beginPath();
+      g.arc(p.sx, p.sy, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+
+  drawStar(x, y, r, color) {
+    const g = this.ctx;
+    g.fillStyle = color;
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rr = i % 2 ? r * 0.45 : r;
+      g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    g.closePath();
+    g.fill();
+  }
+
+  drawBubble(p, text) {
+    const g = this.ctx;
+    g.font = "500 13px 'Noto Sans KR', sans-serif";
+    const w = g.measureText(text).width + 24;
+    const x = Math.min(Math.max(p.sx - w / 2, 8), this.w - w - 8);
+    const y = p.sy - 46;
+    g.fillStyle = "rgba(10,15,31,.85)";
+    g.strokeStyle = "#ffd98a88";
+    g.beginPath();
+    g.roundRect(x, y, w, 30, 15);
+    g.fill();
+    g.stroke();
+    g.fillStyle = "#fff1c9";
+    g.fillText(text, x + 12, y + 20);
+  }
+}

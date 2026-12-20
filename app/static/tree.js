@@ -1,0 +1,178 @@
+import { api, auth, el, kindDot, KINDS } from "/static/app.js";
+import { LedTree3D } from "/static/led3d.js";
+
+const $ = (id) => document.getElementById(id);
+const slug = decodeURIComponent(location.pathname.split("/").pop());
+let tree, led, kind = "ball", ornamentCount = 0, isOwner = false;
+const known = new Set(); // 이미 그린 오너먼트 id (내 POST 응답과 WS 이벤트가 겹쳐도 한 번만)
+
+// ---------- 렌더링 ----------
+function renderCount() {
+  $("count").textContent = `불빛 ${ornamentCount}개가 켜졌어요`;
+}
+
+function addOrnament(o, animate = false) {
+  if (known.has(o.id)) return false;
+  known.add(o.id);
+  if (animate) led.addOrnament(o);
+  else led.setOrnaments([...led.ornaments, o]);
+  return true;
+}
+
+// ---------- 카운트다운 ----------
+function startCountdown(seconds) {
+  const end = Date.now() + seconds * 1000;
+  const pad = (n) => String(n).padStart(2, "0");
+  const tick = () => {
+    const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+    $("cd-d").textContent = Math.floor(left / 86400);
+    $("cd-h").textContent = pad(Math.floor((left % 86400) / 3600));
+    $("cd-m").textContent = pad(Math.floor((left % 3600) / 60));
+    $("cd-s").textContent = pad(left % 60);
+    if (left === 0) {
+      clearInterval(timer);
+      $("countdown-label").textContent = "메리 크리스마스! 메시지가 열렸어요";
+      if (isOwner) loadMessages();
+    }
+  };
+  const timer = setInterval(tick, 1000);
+  tick();
+}
+
+// ---------- 실시간 ----------
+function connect(attempt = 0) {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const ws = new WebSocket(`${proto}://${location.host}/ws/trees/${encodeURIComponent(slug)}`);
+  let ping;
+  ws.onopen = () => { attempt = 0; ping = setInterval(() => ws.send("ping"), 25000); };
+  ws.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+    if (ev.type === "ornament_added") {
+      if (addOrnament(ev.ornament, true)) { ornamentCount += 1; renderCount(); }
+    } else if (ev.type === "ornament_removed") {
+      known.delete(ev.id);
+      led.removeOrnament(ev.id);
+      ornamentCount = Math.max(0, ornamentCount - 1);
+      renderCount();
+    } else if (ev.type === "viewers") {
+      $("viewers").hidden = false;
+      $("viewers").textContent = `지금 ${ev.count}명이 보고 있어요`;
+    }
+  };
+  ws.onclose = (e) => {
+    clearInterval(ping);
+    if (e.code === 1008) return; // 없는 트리
+    setTimeout(() => connect(attempt + 1), Math.min(30000, 1000 * 2 ** attempt));
+  };
+}
+
+// ---------- 불빛 달기 ----------
+function openForm() {
+  $("write").hidden = false;
+  $("open-form").hidden = true;
+  $("pick-hint").hidden = false;
+  $("rotate-hint").hidden = true;
+  led.setPickMode(true);
+  led.pickFront(); // 정면에 기본 자리를 잡아 두고, 누르면 옮긴다
+  document.body.classList.add("writing");
+  if (matchMedia("(max-width: 860px)").matches) $("tree").scrollIntoView({ block: "start" });
+  $("write").querySelector("input").focus({ preventScroll: true });
+}
+
+function closeForm() {
+  $("write").hidden = true;
+  $("open-form").hidden = false;
+  $("pick-hint").hidden = true;
+  $("rotate-hint").hidden = false;
+  led.setPickMode(false);
+  document.body.classList.remove("writing");
+}
+
+function renderKinds() {
+  const box = $("kinds");
+  box.replaceChildren();
+  for (const [k, label] of Object.entries(KINDS)) {
+    const b = el("button", { type: "button", role: "radio", "aria-checked": String(k === kind) }, kindDot(k), label);
+    b.addEventListener("click", () => { kind = k; renderKinds(); });
+    box.append(b);
+  }
+  $("submit").textContent = `${KINDS[kind]} 불빛 달기`;
+}
+
+$("write").message.addEventListener("input", (e) => { $("len").textContent = `${e.target.value.length}/500`; });
+$("open-form").addEventListener("click", openForm);
+$("cancel").addEventListener("click", closeForm);
+$("write").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const pick = led.pick || led.pickFront();
+  $("submit").disabled = true;
+  try {
+    const o = await api(`/api/trees/${encodeURIComponent(slug)}/ornaments`, {
+      method: "POST",
+      json: { kind, height: pick.height, angle: pick.angle, author_name: f.get("author_name"), message: f.get("message") },
+      token: null,
+    });
+    if (addOrnament(o, true)) { ornamentCount += 1; renderCount(); }
+    e.target.message.value = "";
+    $("len").textContent = "0/500";
+    closeForm();
+  } catch (err) {
+    $("write-error").textContent = err.status === 429 ? "조금 뒤에 다시 달아 주세요" : err.message;
+  } finally {
+    $("submit").disabled = false;
+  }
+});
+
+// ---------- 주인 전용 ----------
+async function loadMessages() {
+  try {
+    const list = await api(`/api/trees/${encodeURIComponent(slug)}/messages`);
+    $("messages").replaceChildren(...list.map((m) =>
+      el("article", { class: "message" }, kindDot(m.kind, 14),
+        el("div", { style: "min-width:0" }, el("b", {}, m.author_name), el("p", {}, m.message)))));
+    $("opened").hidden = false;
+  } catch (err) {
+    if (err.status !== 423) console.warn(err);
+  }
+}
+
+$("copy").addEventListener("click", async () => {
+  await navigator.clipboard.writeText($("share-url").value);
+  $("copy").textContent = "복사했어요";
+  setTimeout(() => ($("copy").textContent = "링크 복사"), 1500);
+});
+
+// ---------- 시작 ----------
+(async () => {
+  try {
+    tree = await api(`/api/trees/${encodeURIComponent(slug)}`, { token: null });
+  } catch {
+    $("title").textContent = "트리를 찾을 수 없어요";
+    $("countdown").hidden = $("open-form").hidden = true;
+    return;
+  }
+  document.title = `${tree.title} | 오너먼트 트리`;
+  $("title").textContent = tree.title;
+  led = new LedTree3D($("tree"), {
+    palette: tree.theme,
+    onPick: () => { $("write-error").textContent = ""; },
+    onPickMiss: () => { $("write-error").textContent = "트리 위를 눌러 주세요"; },
+  });
+  tree.ornaments.forEach((o) => addOrnament(o));
+  ornamentCount = tree.ornament_count;
+  renderCount();
+  renderKinds();
+  startCountdown(tree.seconds_until_unlock);
+  connect();
+
+  if (auth.get()) {
+    const mine = await api("/api/trees/me").catch(() => []);
+    isOwner = mine.some((t) => t.slug === slug);
+  }
+  if (isOwner) {
+    $("share").hidden = false;
+    $("share-url").value = location.href;
+    if (tree.is_unlocked) loadMessages();
+  }
+})();

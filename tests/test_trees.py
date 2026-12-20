@@ -1,0 +1,63 @@
+from datetime import datetime, timezone
+
+from app.core.clock import next_unlock_at
+from tests.conftest import ORNAMENT, signup_and_login
+
+
+def test_create_tree_sets_unlock_to_christmas_kst(client, auth):
+    res = client.post("/api/trees", json={"title": "  우리 트리  "}, headers=auth)
+    assert res.status_code == 201
+    body = res.json()
+    assert body["title"] == "우리 트리"
+    # 2026-12-25 00:00 KST == 2026-12-24 15:00 UTC
+    assert body["unlock_at"] == "2026-12-24T15:00:00+00:00"
+
+
+def test_next_unlock_rolls_over_after_christmas():
+    after = datetime(2026, 12, 26, 1, 0, tzinfo=timezone.utc)
+    assert next_unlock_at(after) == datetime(2027, 12, 24, 15, 0, tzinfo=timezone.utc)
+    on_the_day = datetime(2026, 12, 25, 3, 0, tzinfo=timezone.utc)  # 12/25 12:00 KST
+    assert next_unlock_at(on_the_day) == datetime(2026, 12, 24, 15, 0, tzinfo=timezone.utc)
+
+
+def test_create_tree_requires_login(client):
+    assert client.post("/api/trees", json={"title": "x"}).status_code == 401
+
+
+def test_invalid_theme_rejected(client, auth):
+    assert client.post("/api/trees", json={"title": "x", "theme": "neon"}, headers=auth).status_code == 422
+
+
+def test_public_tree_hides_messages(client, tree):
+    client.post(f"/api/trees/{tree['slug']}/ornaments", json=ORNAMENT)
+    res = client.get(f"/api/trees/{tree['slug']}")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["owner_nickname"] == "산타"
+    assert body["ornament_count"] == 1
+    assert body["is_unlocked"] is False
+    assert body["seconds_until_unlock"] == 4 * 24 * 3600 + 3 * 3600  # 12/20 12:00 → 12/24 15:00 UTC
+    assert "message" not in body["ornaments"][0]
+
+
+def test_my_trees_lists_counts(client, auth, tree):
+    client.post(f"/api/trees/{tree['slug']}/ornaments", json=ORNAMENT)
+    client.post("/api/trees", json={"title": "두 번째"}, headers=auth)
+    trees = client.get("/api/trees/me", headers=auth).json()
+    assert [t["title"] for t in trees] == ["두 번째", "산타의 트리"]
+    assert [t["ornament_count"] for t in trees] == [0, 1]
+
+
+def test_only_owner_can_update_or_delete(client, tree):
+    other = signup_and_login(client, "grinch@cave.com", "그린치")
+    slug = tree["slug"]
+    assert client.patch(f"/api/trees/{slug}", json={"title": "훔친 트리"}, headers=other).status_code == 403
+    assert client.delete(f"/api/trees/{slug}", headers=other).status_code == 403
+
+
+def test_owner_update_and_delete(client, auth, tree):
+    slug = tree["slug"]
+    res = client.patch(f"/api/trees/{slug}", json={"theme": "rainbow"}, headers=auth)
+    assert res.json()["theme"] == "rainbow" and res.json()["title"] == "산타의 트리"
+    assert client.delete(f"/api/trees/{slug}", headers=auth).status_code == 204
+    assert client.get(f"/api/trees/{slug}").status_code == 404

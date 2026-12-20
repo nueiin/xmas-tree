@@ -1,0 +1,92 @@
+/* LED 3D 컨셉: 깊은 밤하늘 + 금색 불빛 */
+:root {
+  --night: #0a0f1f; --panel: #121a33; --line: #2a3558; --ink: #f3f0e8; --muted: #b9bfd3; --dim: #8f97b0;
+  --gold: #ffd98a; --gold-hi: #fff1c9; --kakao: #fee500;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--night); color: var(--ink); font-family: "Noto Sans KR", system-ui, sans-serif; font-weight: 400; }
+h1, h2 { font-family: "Gowun Batang", serif; font-weight: 700; margin: 0; color: var(--gold-hi); }
+a { color: var(--gold); }
+button, input, textarea, select { font: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+@keyframes shimmer { 0%, 100% { text-shadow: 0 0 8px #ffd98a88; } 50% { text-shadow: 0 0 18px #ffd98acc; } }
+.glow { animation: shimmer 3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .glow { animation: none; } }
+
+.btn { height: 54px; border-radius: 999px; border: 0; font-size: 16px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 22px; text-decoration: none; }
+.btn-kakao { background: var(--kakao); color: rgba(0,0,0,.85); }
+.btn-gold { background: var(--gold); color: #1b1405; box-shadow: 0 0 24px #ffd98a88; }
+.btn-ghost { background: transparent; color: #ffe9b0; border: 1px solid var(--gold); box-shadow: 0 0 16px #ffd98a44, inset 0 0 12px #ffd98a22; }
+.btn:disabled { opacity: .6; cursor: default; }
+
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.field input, .field textarea, .field select { height: 48px; border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; background: var(--night); color: var(--ink); font-size: 15px; }
+.field textarea { height: auto; padding: 12px 14px; line-height: 1.6; resize: none; }
+.error { color: #ff9aa8; font-size: 14px; white-space: pre-line; min-height: 1em; margin: 0; }
+.muted { color: var(--muted); font-weight: 300; }
+.hint { margin: 0; font-size: 13px; font-weight: 300; color: var(--dim); }
+.eyebrow { font-size: 12px; font-weight: 300; letter-spacing: .3em; color: var(--gold); }
+
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid #1c2440; }
+.topbar .brand { font-family: "Gowun Batang", serif; font-size: 20px; font-weight: 700; color: var(--gold-hi); text-decoration: none; }
+.topbar nav { display: flex; gap: 16px; align-items: center; font-size: 14px; color: var(--muted); }
+
+/* ---------- 3D 트리 ---------- */
+.tree3d { display: block; width: 100%; aspect-ratio: 1 / 1; cursor: grab; touch-action: pan-y; border-radius: 16px; }
+.tree3d:active { cursor: grabbing; }
+.kind-dot { display: inline-block; flex: none; border-radius: 50%; }
+
+/* ---------- 로그인/홈 ---------- */
+.home { min-height: 100vh; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 24px 96px; padding: 48px 24px 32px; }
+.home .art { flex: 0 1 560px; width: 100%; max-width: 560px; }
+.home .panel { flex: 0 1 420px; width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.home h1 { font-size: clamp(40px, 6vw, 56px); line-height: 1.15; }
+.lead { margin: 0; font-size: 16px; font-weight: 300; line-height: 1.7; color: var(--muted); }
+.divider { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--dim); }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.tree-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tree-list a { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-radius: 14px; background: var(--panel); border: 1px solid #222c4d; color: var(--ink); text-decoration: none; }
+.row { display: flex; gap: 8px; }
+.row > .field { flex: 1; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+@media (max-width: 720px) { .home { padding-top: 32px; } .home .art { max-width: 340px; } }
+
+/* ---------- 트리 페이지 ---------- */
+.page { max-width: 1240px; margin: 0 auto; padding: 24px 16px 40px; display: flex; flex-wrap: wrap; gap: 24px 56px; align-items: center; }
+.page .art { flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.page .art .tree3d { max-width: 620px; }
+.page aside { flex: 1 1 380px; display: flex; flex-direction: column; gap: 20px; }
+.page h1 { font-size: clamp(28px, 4vw, 48px); }
+.countdown { padding: 16px 0; border-top: 1px solid #1c2440; border-bottom: 1px solid #1c2440; }
+.countdown .units { margin-top: 10px; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; }
+.countdown b { display: block; font-family: "Gowun Batang", serif; font-weight: 400; font-size: clamp(28px, 4vw, 40px); color: var(--gold); text-shadow: 0 0 12px #ffd98a99; }
+.countdown small { font-size: 11.5px; font-weight: 300; color: var(--muted); }
+.viewers { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 300; color: var(--muted); }
+.viewers::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+.share { display: flex; gap: 8px; }
+.share input { flex: 1; min-width: 0; height: 50px; border: 1px solid var(--line); border-radius: 999px; padding: 0 18px; background: transparent; color: var(--muted); }
+.share button { height: 50px; }
+
+.sheet { background: var(--panel); border: 1px solid #ffd98a44; box-shadow: 0 0 40px #ffd98a18; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.kinds { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.kinds button { height: 68px; border-radius: 14px; border: 1px solid var(--line); background: var(--night); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 12px; color: #d8dcea; padding: 0; }
+.kinds button[aria-checked="true"] { border: 1.5px solid var(--gold); }
+.hint-row { display: flex; justify-content: space-between; font-size: 12px; font-weight: 300; color: var(--dim); margin-top: -6px; }
+
+.messages { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; width: 100%; }
+.message { background: var(--panel); border: 1px solid #222c4d; border-radius: 16px; padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start; }
+.message .kind-dot { margin-top: 4px; }
+.message b { font-size: 14px; font-weight: 500; color: var(--gold-hi); }
+.message p { margin: 4px 0 0; font-size: 14px; font-weight: 300; line-height: 1.6; color: #d8dcea; white-space: pre-wrap; word-break: break-word; }
+
+/* 모바일: 작성 폼을 바텀시트로 (트리는 위에 남아 자리를 고를 수 있다) */
+@media (max-width: 860px) {
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 58vh; overflow-y: auto; border-radius: 28px 28px 0 0; z-index: 10; box-shadow: 0 -12px 40px #00000088; }
+  body.writing .page { padding-bottom: 60vh; } /* 시트 위로 트리가 올라오도록 스크롤 여유 */
+  body.writing .page .art { max-height: 46vh; }
+  body.writing .tree3d { width: auto; height: 42vh; }
+  .page aside .btn-gold#open-form { position: sticky; bottom: 16px; }
+}

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오너먼트 트리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="home">
+  <div class="art"><canvas class="tree3d" id="hero-tree" tabindex="0" aria-label="3D 크리스마스 트리. 드래그하거나 방향키로 돌려 볼 수 있어요"></canvas></div>
+
+  <!-- 로그인 전 -->
+  <section class="panel" id="guest" hidden>
+    <div class="eyebrow">MERRY CHRISTMAS</div>
+    <h1 class="glow">오너먼트 트리</h1>
+    <p class="lead">친구들의 메시지가 불빛이 되어 12월 25일, 내 트리를 밝혀요. 링크를 보내면 친구들이 3D 트리에 불빛을 달아줘요.</p>
+    <a class="btn btn-kakao" id="kakao-btn" href="/api/auth/kakao/login" hidden>카카오 로그인</a>
+    <div class="divider" id="kakao-divider" hidden>또는 이메일로</div>
+    <form id="auth-form" class="stack">
+      <label class="field" id="nickname-field" hidden>닉네임<input name="nickname" maxlength="20" autocomplete="nickname"></label>
+      <label class="field">이메일<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
+      <label class="field">비밀번호<input name="password" type="password" required minlength="8" maxlength="72" autocomplete="current-password" placeholder="8자 이상"></label>
+      <p class="error" id="auth-error" role="alert"></p>
+      <button class="btn btn-ghost" id="auth-submit">이메일로 로그인</button>
+    </form>
+    <p class="muted" style="text-align:center;margin:0;font-size:14px"><span id="switch-text">처음이신가요?</span> <a href="#" id="switch-mode">이메일로 가입하기</a></p>
+  </section>
+
+  <!-- 로그인 후 -->
+  <section class="panel" id="member" hidden>
+    <div class="eyebrow" id="hello"></div>
+    <h1>내 트리</h1>
+    <ul class="tree-list" id="my-trees"></ul>
+    <form id="create-form" class="stack">
+      <div class="row">
+        <label class="field">트리 이름<input name="title" required maxlength="40" placeholder="예: 네진의 트리"></label>
+        <label class="field" style="flex: 0 0 140px">전구 색<select name="theme"><option value="warm">따뜻한 전구</option><option value="rainbow">무지개 전구</option><option value="ice">얼음 전구</option></select></label>
+      </div>
+      <p class="error" id="create-error" role="alert"></p>
+      <button class="btn btn-gold">새 트리 만들기</button>
+    </form>
+    <button class="btn btn-ghost" id="logout" type="button">로그아웃</button>
+  </section>
+</main>
+<script type="module" src="/static/home.js"></script>
+</body>
+</html>
