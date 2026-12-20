@@ -60,7 +60,11 @@ button { cursor: pointer; }
 .btn-mini.danger { border-color: #ff5a6e; background: #ff5a6e; color: #fff; }
 .tree-list a { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-radius: 14px; background: var(--panel); border: 1px solid #222c4d; color: var(--ink); text-decoration: none; }
 .row { display: flex; gap: 8px; }
-.row > .field { flex: 1; }
+.row > .field { flex: 1; min-width: 0; }
+.field select { min-width: 0; width: 100%; text-overflow: ellipsis; }
+#create-form .row { flex-wrap: wrap; }
+#create-form .row > .field:first-child { flex: 1 1 100%; } /* 트리 이름은 한 줄 전체, 전구 색·캐롤은 아래 줄에 나란히 */
+#create-form .field-pick { flex: 1 1 140px; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 @media (max-width: 720px) { .home { padding-top: 32px; } .home .art { max-width: 340px; } }
 
