@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>오너먼트 트리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">오너먼트 트리</a>
+  <nav><a href="/" style="color: inherit; text-decoration: none">내 트리</a></nav>
+</header>
+<main class="admin">
+  <div class="eyebrow">ADMIN</div>
+  <h1>관리자</h1>
+  <p class="muted" id="status">불러오는 중…</p>
+
+  <section id="panel" hidden>
+    <div class="stats" id="stats"></div>
+    <h2>모든 트리</h2>
+    <ul class="admin-trees" id="trees"></ul>
+
+    <section class="preview" id="preview" hidden>
+      <div class="preview-head">
+        <div>
+          <div class="eyebrow">12월 25일 0시에 열리는 화면</div>
+          <h2 id="preview-title"></h2>
+        </div>
+        <button class="btn btn-ghost btn-mini" id="preview-close" type="button">닫기</button>
+      </div>
+      <p class="preview-banner" id="preview-note"></p>
+      <h3 class="glow">불빛에 담긴 메시지</h3>
+      <div class="messages" id="messages"></div>
+    </section>
+  </section>
+</main>
+<script type="module" src="/static/admin.js"></script>
+</body>
+</html>

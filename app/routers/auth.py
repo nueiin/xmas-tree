@@ -28,6 +28,7 @@ def _user_out(user: User) -> UserOut:
         nickname=user.nickname,
         login_type="kakao" if user.kakao_id else "email",
         created_at=user.created_at,
+        is_admin=get_settings().is_admin(user.id),
     )
 
 

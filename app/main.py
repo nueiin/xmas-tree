@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from app.core.config import get_settings
 from app.deps import DB
 from app.models import Tree
-from app.routers import auth, trees, ws
+from app.routers import admin, auth, trees, ws
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -22,6 +22,7 @@ app = FastAPI(
 app.include_router(auth.router)
 app.include_router(trees.router)
 app.include_router(ws.router)
+app.include_router(admin.router)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
@@ -81,3 +82,8 @@ def tree_page(slug: str, request: Request, db: DB):
         title=f"{tree.owner.nickname}님의 크리스마스 트리 🎄 {tree.title}",
         description=f"{lit}불빛 하나에 메시지를 담아 달아 주세요. 메시지는 12월 25일에 열려요.",
     )
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_page(request: Request):
+    return _page("admin.html", request, title=f"관리자 | {SITE_NAME}")

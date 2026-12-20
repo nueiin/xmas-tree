@@ -46,3 +46,14 @@ def get_owned_tree(tree: TreeDep, user: CurrentUser) -> Tree:
 
 
 OwnedTree = Annotated[Tree, Depends(get_owned_tree)]
+
+
+def get_admin_user(user: CurrentUser) -> User:
+    from app.core.config import get_settings
+
+    if not get_settings().is_admin(user.id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="관리자만 볼 수 있어요")
+    return user
+
+
+AdminUser = Annotated[User, Depends(get_admin_user)]

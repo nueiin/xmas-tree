@@ -117,3 +117,23 @@ button { cursor: pointer; }
 .carol-btn[aria-pressed="true"] .carol-icon { animation: shimmer 2s ease-in-out infinite; color: var(--gold); }
 .topbar { padding-right: 150px; }
 @media (prefers-reduced-motion: reduce) { .carol-btn[aria-pressed="true"] .carol-icon { animation: none; } }
+
+/* ---------- 관리자 ---------- */
+.admin { max-width: 960px; margin: 0 auto; padding: 40px 20px 80px; display: flex; flex-direction: column; gap: 16px; }
+.admin h1 { margin: 0; }
+.admin h2 { margin: 16px 0 0; font-size: 22px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.stat { background: var(--panel); border: 1px solid #222c4d; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 4px; }
+.stat b { font-size: 28px; color: var(--gold-hi); font-weight: 400; }
+.stat small { color: var(--muted); }
+.admin-trees { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.admin-tree { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 14px; }
+.admin-tree > div { display: flex; flex-direction: column; gap: 2px; }
+.admin-tree a { color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-tree small { color: var(--muted); font-size: 12px; }
+.admin-tree .btn-mini { flex: none; }
+.preview { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.preview-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.preview-head h2 { margin: 4px 0 0; }
+.preview h3 { margin: 8px 0 0; font-size: 22px; }
+.preview-banner { margin: 0; padding: 12px 16px; border: 1px dashed var(--gold); border-radius: 12px; color: var(--gold-hi); font-size: 14px; line-height: 1.6; }

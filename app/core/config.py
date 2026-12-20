@@ -34,8 +34,13 @@ class Settings(BaseSettings):
     max_ornaments_per_tree: int = 100
     ornament_rate_limit: int = 5  # 윈도우당 허용 횟수
     ornament_rate_window_seconds: int = 60
+    # 관리자 사용자 id (쉼표로 여러 명). 관리자 페이지(/admin)와 크리스마스 미리보기를 쓸 수 있다.
+    admin_user_ids: str = ""
     login_rate_limit: int = 10  # 같은 IP의 로그인 시도 허용 횟수
     login_rate_window_seconds: int = 300
+
+    def is_admin(self, user_id: int) -> bool:
+        return str(user_id) in {x.strip() for x in self.admin_user_ids.split(",") if x.strip()}
 
     @model_validator(mode="after")
     def require_real_secret(self):

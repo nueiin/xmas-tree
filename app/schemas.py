@@ -40,6 +40,7 @@ class UserOut(UTCModel):
     nickname: str
     login_type: str
     created_at: datetime
+    is_admin: bool = False
 
 
 class ProvidersOut(BaseModel):
