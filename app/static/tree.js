@@ -1,7 +1,9 @@
 import { api, auth, el, kindDot, KINDS } from "/static/app.js";
 import { LedTree3D } from "/static/led3d.js";
+import { mountCarolButton } from "/static/carol-button.js";
 
 const $ = (id) => document.getElementById(id);
+mountCarolButton();
 const slug = decodeURIComponent(location.pathname.split("/").pop());
 let tree, led, kind = "ball", ornamentCount = 0, isOwner = false;
 const known = new Set(); // 이미 그린 오너먼트 id (내 POST 응답과 WS 이벤트가 겹쳐도 한 번만)

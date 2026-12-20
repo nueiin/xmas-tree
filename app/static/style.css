@@ -90,3 +90,12 @@ button { cursor: pointer; }
   body.writing .tree3d { width: auto; height: 42vh; }
   .page aside .btn-gold#open-form { position: sticky; bottom: 16px; }
 }
+
+/* ---------- 캐롤 버튼 ---------- */
+.carol-btn { position: fixed; top: 12px; right: 12px; z-index: 20; height: 40px; max-width: 60vw; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: #0a0f1fcc; color: var(--muted); font-size: 13px; backdrop-filter: blur(6px); }
+.carol-btn[aria-pressed="true"] { border-color: var(--gold); color: #ffe9b0; box-shadow: 0 0 16px #ffd98a55; }
+.carol-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.carol-icon { font-size: 16px; }
+.carol-btn[aria-pressed="true"] .carol-icon { animation: shimmer 2s ease-in-out infinite; color: var(--gold); }
+.topbar { padding-right: 150px; }
+@media (prefers-reduced-motion: reduce) { .carol-btn[aria-pressed="true"] .carol-icon { animation: none; } }

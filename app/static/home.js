@@ -1,7 +1,9 @@
 import { api, auth, el, kakaoLogo } from "/static/app.js";
 import { LedTree3D } from "/static/led3d.js";
+import { mountCarolButton } from "/static/carol-button.js";
 
 const $ = (id) => document.getElementById(id);
+mountCarolButton();
 
 // 카카오 콜백은 /#token=... 으로 돌아온다
 const hash = new URLSearchParams(location.hash.slice(1));
