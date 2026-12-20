@@ -1,6 +1,7 @@
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,6 +31,14 @@ class Settings(BaseSettings):
     max_ornaments_per_tree: int = 100
     ornament_rate_limit: int = 5  # 윈도우당 허용 횟수
     ornament_rate_window_seconds: int = 60
+
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg3(cls, url: str) -> str:
+        """Neon 등이 주는 postgresql:// 주소를 설치된 psycopg 3 드라이버로 연결한다."""
+        if url.startswith("postgresql://"):
+            return url.replace("postgresql://", "postgresql+psycopg://", 1)
+        return url
 
     @property
     def kakao_enabled(self) -> bool:
