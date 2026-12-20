@@ -69,16 +69,47 @@ async function showGuest() {
   });
 }
 
+// 내 트리 한 줄: 링크 + 삭제. 삭제는 실수 방지를 위해 한 번 더 확인한다.
+function treeItem(t, onRemoved) {
+  const li = el("li", { class: "tree-item" });
+  const link = el("a", { href: `/t/${encodeURIComponent(t.slug)}` },
+    el("span", {}, t.title), el("span", { class: "muted" }, `불빛 ${t.ornament_count}개`));
+  const del = el("button", { type: "button", class: "icon-btn", "aria-label": `${t.title} 삭제` }, "삭제");
+  const confirmRow = el("div", { class: "confirm", hidden: true, role: "group", "aria-label": "삭제 확인" },
+    el("span", {}, "트리와 달린 불빛, 메시지가 모두 지워져요."),
+    el("button", { type: "button", class: "btn-mini danger" }, "삭제"),
+    el("button", { type: "button", class: "btn-mini" }, "취소"));
+  const [yes, no] = confirmRow.querySelectorAll("button");
+  const error = el("p", { class: "error", role: "alert" });
+  del.addEventListener("click", () => { confirmRow.hidden = false; del.hidden = true; no.focus(); });
+  no.addEventListener("click", () => { confirmRow.hidden = true; del.hidden = false; del.focus(); });
+  yes.addEventListener("click", async () => {
+    yes.disabled = true;
+    try {
+      await api(`/api/trees/${encodeURIComponent(t.slug)}`, { method: "DELETE" });
+      li.remove();
+      onRemoved();
+    } catch (err) {
+      error.textContent = err.message;
+      yes.disabled = false;
+    }
+  });
+  li.append(el("div", { class: "tree-row" }, link, del), confirmRow, error);
+  return li;
+}
+
 async function showMember(me) {
   $("member").hidden = false;
   $("hello").textContent = `${me.nickname}님, 메리 크리스마스`;
   const trees = await api("/api/trees/me");
   const list = $("my-trees");
-  if (!trees.length) list.append(el("li", { class: "muted" }, "아직 트리가 없어요. 첫 트리를 만들어 보세요."));
-  for (const t of trees) {
-    list.append(el("li", {}, el("a", { href: `/t/${encodeURIComponent(t.slug)}` },
-      el("span", {}, t.title), el("span", { class: "muted" }, `불빛 ${t.ornament_count}개`))));
-  }
+  const empty = () => {
+    if (!list.querySelector(".tree-item")) {
+      list.replaceChildren(el("li", { class: "muted" }, "아직 트리가 없어요. 첫 트리를 만들어 보세요."));
+    }
+  };
+  for (const t of trees) list.append(treeItem(t, empty));
+  empty();
   $("create-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
