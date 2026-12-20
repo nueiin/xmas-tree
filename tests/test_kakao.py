@@ -115,3 +115,14 @@ def test_parse_profile_uses_only_verified_email():
     }
     p = parse_profile(body)
     assert (p.id, p.nickname, p.email) == (7, "눈사람", None)
+
+
+def test_login_from_other_host_moves_to_callback_host(client, kakao_on, monkeypatch):
+    """배포별 주소처럼 콜백과 다른 주소에서 시작하면, state 쿠키가 콜백 주소에 남도록 먼저 옮긴다."""
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "kakao_redirect_uri", "https://tree.example.com/api/auth/kakao/callback")
+    res = client.get("/api/auth/kakao/login", follow_redirects=False)
+    assert res.status_code == 307
+    assert res.headers["location"] == "https://tree.example.com/api/auth/kakao/login"
+    assert "kakao_oauth_state" not in res.cookies

@@ -1,4 +1,5 @@
 import secrets
+from urllib.parse import urlsplit
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -86,6 +87,14 @@ def _require_kakao() -> None:
 @router.get("/kakao/login", dependencies=[Depends(_require_kakao)])
 def kakao_login(request: Request):
     """카카오 인가 페이지로 보낸다. CSRF 방지용 state를 HttpOnly 쿠키에 저장한다."""
+    # state 쿠키는 콜백을 받을 주소에 저장돼야 한다. 다른 주소(배포별 주소, 예전 도메인 등)로
+    # 들어왔다면 콜백 주소의 로그인으로 먼저 옮긴다.
+    callback = urlsplit(get_settings().kakao_redirect_uri)
+    if callback.netloc and request.url.netloc != callback.netloc:
+        return RedirectResponse(
+            f"{callback.scheme}://{callback.netloc}/api/auth/kakao/login",
+            status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+        )
     state = secrets.token_urlsafe(24)
     res = RedirectResponse(authorize_url(state), status_code=status.HTTP_307_TEMPORARY_REDIRECT)
     res.set_cookie(
