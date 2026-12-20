@@ -102,6 +102,7 @@ function treeItem(t, onRemoved) {
 async function showMember(me) {
   $("member").hidden = false;
   $("hello").textContent = `${me.nickname}님, 메리 크리스마스`;
+  $("create-form").elements.title.placeholder = `예: ${me.nickname}의 트리`;
   const trees = await api("/api/trees/me");
   const list = $("my-trees");
   const empty = () => {
