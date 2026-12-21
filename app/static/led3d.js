@@ -59,6 +59,8 @@ function glowSprite(color, size = 64) {
 // 공개 연출 시간표(초): 빈 트리가 돌다가 WAVE_START부터 WAVE_LEN초 동안 전구와 불빛이 아래부터 하나씩 켜지고, 이어서 별이 켜진다
 const WAVE_START = 0.8, WAVE_LEN = 4.4, STAR_AT = WAVE_START + WAVE_LEN + 0.3;
 // 높이 y(0~0.92)를 켜지는 시각으로: 아래에 있는 것부터 하나씩 차례로 켜진다
+// 트리는 연출 동안 천천히 딱 한 바퀴 돌고(SPIN_END에 멈춤), 그 뒤에 선물 상자가 하나씩 놓인다
+const SPIN_END = STAR_AT + 1, GIFT_GAP = 0.25, GIFT_MS = 500;
 const onTime = (y) => WAVE_START + Math.min(1, y / 0.92) * WAVE_LEN;
 
 /**
@@ -223,8 +225,8 @@ export class LedTree3D {
       o._landed = false;
     }
     this._particles = [];
-    const total = (STAR_AT + 1.2) * 1000;
-    this._reveal.spinUntil = STAR_AT; // 별이 켜질 때까지 돌다가 서서히 멈춘다
+    const total = (SPIN_END + this.gifts.length * GIFT_GAP) * 1000 + GIFT_MS;
+    this._reveal.spun = 0; // 지금까지 돈 비율(0~1)
     this.revealMs = total;
     return new Promise((r) => setTimeout(() => { this._reveal = null; r(); }, total + 2000));
   }
@@ -415,18 +417,24 @@ export class LedTree3D {
 
   frame(t) {
     this._raf = requestAnimationFrame((tt) => this.frame(tt));
+    const lastT = this._lastT;
     const idle = !this.lastInteract || t - this.lastInteract > 2500;
     if (!this.reduced) {
       this.yaw += this.vel;
-      // 공개 연출 동안 트리가 빠르게 돌다가 서서히 멈춘다 (약 한 바퀴)
+      // 공개 연출 동안 트리는 천천히 출발해 딱 한 바퀴 돌고 부드럽게 멈춘다 (끌어서 돌린 만큼은 그대로 더해진다)
       const rt = this._rt();
       if (rt !== null) {
-        const end = this._reveal.spinUntil;
-        this.yaw += 0.03 * (rt < end ? 1 : Math.max(0, 1 - (rt - end) / 1.5));
+        const x = Math.min(1, rt / SPIN_END);
+        const spun = x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2;
+        this.yaw += (spun - this._reveal.spun) * Math.PI * 2;
+        this._reveal.spun = spun;
       }
-      this.vel *= 0.92;
-      if (this.opts.autoRotate && idle && Math.abs(this.vel) < 0.001) this.yaw += 0.004;
+      // 화면 주사율(60/120Hz)과 상관없이 같은 속도가 되도록 지난 프레임과의 시간 차로 계산한다
+      const dt = Math.min(0.05, lastT ? (t - lastT) / 1000 : 1 / 60);
+      this.vel *= 0.92 ** (dt * 60);
+      if (this.opts.autoRotate && idle && rt === null && Math.abs(this.vel) < 0.001) this.yaw += 0.24 * dt;
     }
+    this._lastT = t;
     this.draw(this.reduced ? 0 : t / 1000);
   }
 
@@ -541,9 +549,14 @@ export class LedTree3D {
     // 선물 상자는 바닥에 놓인 채로 두고, 트리가 돌아도 따라 돌지 않는다
     const yaw = this.yaw;
     this.yaw = 0;
-    const gifts = (this.festive ? this.gifts : []).map((b) => ({ b, p: this.project(b) })).sort((a, b) => a.p.z - b.p.z);
+    // 공개 연출 중에는 트리가 다 돈 뒤 선물 상자가 하나씩 위에서 톡 내려앉는다
+    const grt = this._rt();
+    const gifts = (this.festive ? this.gifts : []).map((b, i) => {
+      const k = grt === null ? 1 : Math.max(0, Math.min(1, ((grt - SPIN_END - i * GIFT_GAP) * 1000) / GIFT_MS));
+      return { b, p: this.project(b), k };
+    }).filter((it) => it.k > 0).sort((a, b) => a.p.z - b.p.z);
     this.yaw = yaw;
-    for (const it of gifts) if (it.p.z < 0) this.drawGift(it.b, it.p);
+    for (const it of gifts) if (it.p.z < 0) this.drawGift(it.b, it.p, it.k);
 
     // 잎: 뒤에서 앞으로
     const pts = this.needles.map((n) => ({ n, p: this.project(n) })).sort((a, b) => a.p.z - b.p.z);
@@ -557,7 +570,7 @@ export class LedTree3D {
       g.fill();
     }
 
-    for (const it of gifts) if (it.p.z >= 0) this.drawGift(it.b, it.p);
+    for (const it of gifts) if (it.p.z >= 0) this.drawGift(it.b, it.p, it.k);
 
     // 전구와 오너먼트를 깊이순으로 함께 그린다
     const items = [];
@@ -774,14 +787,20 @@ export class LedTree3D {
   }
 
   /** 리본 묶은 선물 상자. 바닥 한가운데 점 p에 놓인다. */
-  drawGift(b, p) {
+  drawGift(b, p, k = 1) {
     const g = this.ctx;
+    if (k < 1) {
+      // 위에서 떨어져 살짝 튀며 놓인다
+      const drop = (1 - k) ** 2 * b.size * p.f * this.scale * 2.5;
+      const bounce = Math.sin(k * Math.PI) * 0.12;
+      p = { ...p, sy: p.sy - drop - bounce * b.size * p.f * this.scale };
+    }
     const s = b.size * p.f * this.scale;
     const x = p.sx - s / 2, y = p.sy - s * 0.8;
     const lid = s * 0.22;
     const shade = 0.6 + 0.4 * ((p.z + 0.45) / 0.9);
     g.save();
-    g.globalAlpha = 1;
+    g.globalAlpha = Math.min(1, k * 2);
     // 바닥 그림자
     g.fillStyle = "rgba(0,0,0,.45)";
     g.beginPath();
