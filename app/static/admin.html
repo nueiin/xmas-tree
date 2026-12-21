@@ -21,21 +21,19 @@
 
   <section id="panel" hidden>
     <div class="stats" id="stats"></div>
+    <section class="notify-box">
+      <div>
+        <b>카톡 알림</b>
+        <p class="muted" id="notify-status">확인하는 중…</p>
+      </div>
+      <div class="notify-actions">
+        <a class="btn btn-ghost btn-mini" id="notify-connect" href="/api/auth/kakao/login?notify=1" hidden>카톡 알림 연결</a>
+        <button class="btn btn-ghost btn-mini" id="notify-test" type="button" hidden>테스트 알림</button>
+      </div>
+    </section>
     <h2>모든 트리</h2>
     <ul class="admin-trees" id="trees"></ul>
 
-    <section class="preview" id="preview" hidden>
-      <div class="preview-head">
-        <div>
-          <div class="eyebrow">12월 25일 0시에 열리는 화면</div>
-          <h2 id="preview-title"></h2>
-        </div>
-        <button class="btn btn-ghost btn-mini" id="preview-close" type="button">닫기</button>
-      </div>
-      <p class="preview-banner" id="preview-note"></p>
-      <h3 class="glow">불빛에 담긴 메시지</h3>
-      <div class="messages" id="messages"></div>
-    </section>
   </section>
 </main>
 <script type="module" src="/static/admin.js"></script>

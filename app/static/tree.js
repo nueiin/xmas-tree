@@ -6,6 +6,7 @@ const $ = (id) => document.getElementById(id);
 const carol = mountCarolButton({ song: "jingle" });
 const slug = decodeURIComponent(location.pathname.split("/").pop());
 let tree, led, kind = "ball", ornamentCount = 0, isOwner = false;
+let countdownTimer;
 const known = new Set(); // 이미 그린 오너먼트 id (내 POST 응답과 WS 이벤트가 겹쳐도 한 번만)
 
 // ---------- 렌더링 ----------
@@ -37,7 +38,7 @@ function startCountdown(seconds) {
       if (isOwner) loadMessages();
     }
   };
-  const timer = setInterval(tick, 1000);
+  const timer = (countdownTimer = setInterval(tick, 1000));
   tick();
 }
 
@@ -127,13 +128,34 @@ $("write").addEventListener("submit", async (e) => {
 });
 
 // ---------- 주인 전용 ----------
+// ---------- 관리자 크리스마스 미리보기 ----------
+// /t/{slug}?preview=christmas 를 관리자가 열면, 25일 0시에 열리는 화면을 실제 메시지로 미리 보여준다.
+// 서버가 관리자인지 확인하므로 다른 사람은 이 주소로 들어와도 평소 화면만 보인다.
+const PREVIEW = new URLSearchParams(location.search).get("preview") === "christmas";
+
+async function startAdminPreview() {
+  const data = await api(`/api/admin/trees/${encodeURIComponent(slug)}/preview`);
+  clearInterval(countdownTimer);
+  for (const id of ["cd-d", "cd-h", "cd-m", "cd-s"]) $(id).textContent = id === "cd-d" ? "0" : "00";
+  $("countdown-label").textContent = "메리 크리스마스! 메시지가 열렸어요";
+  $("open-form").hidden = true;
+  renderMessages(data.messages);
+  $("preview-banner").hidden = false;
+  $("opened").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderMessages(list) {
+  $("messages").replaceChildren(...(list.length
+    ? list.map((m) =>
+        el("article", { class: "message" }, kindDot(m.kind, 14),
+          el("div", { style: "min-width:0" }, el("b", {}, m.author_name), el("p", {}, m.message))))
+    : [el("p", { class: "muted" }, "아직 달린 불빛이 없어요.")]));
+  $("opened").hidden = false;
+}
+
 async function loadMessages() {
   try {
-    const list = await api(`/api/trees/${encodeURIComponent(slug)}/messages`);
-    $("messages").replaceChildren(...list.map((m) =>
-      el("article", { class: "message" }, kindDot(m.kind, 14),
-        el("div", { style: "min-width:0" }, el("b", {}, m.author_name), el("p", {}, m.message)))));
-    $("opened").hidden = false;
+    renderMessages(await api(`/api/trees/${encodeURIComponent(slug)}/messages`));
   } catch (err) {
     if (err.status !== 423) console.warn(err);
   }
@@ -190,4 +212,5 @@ $("copy").addEventListener("click", async () => {
     });
     if (tree.is_unlocked) loadMessages();
   }
+  if (PREVIEW && auth.get()) startAdminPreview().catch(() => {}); // 관리자가 아니면 403이라 아무 일도 없다
 })();

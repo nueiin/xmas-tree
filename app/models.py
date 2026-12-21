@@ -62,3 +62,16 @@ class Ornament(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     tree: Mapped[Tree] = relationship(back_populates="ornaments")
+
+
+class KakaoNotifyToken(Base):
+    """관리자 카톡 알림('나에게 보내기')에 쓰는 관리자 본인의 카카오 토큰.
+    관리자가 관리자 페이지에서 알림을 연결할 때만 저장한다. 일반 사용자의 카카오 토큰은 저장하지 않는다."""
+
+    __tablename__ = "kakao_notify_tokens"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    access_token: Mapped[str] = mapped_column(String(255))
+    refresh_token: Mapped[str] = mapped_column(String(255))
+    access_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

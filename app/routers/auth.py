@@ -2,12 +2,13 @@ import secrets
 from urllib.parse import urlsplit
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from fastapi.responses import RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 
 from app.core.config import get_settings
+from app.core.notify import notify_admin, save_notify_token
 from app.core.ratelimit import get_rate_limiter
 from app.core.kakao import KakaoClient, KakaoError, authorize_url, get_kakao_client
 from app.core.security import create_access_token, hash_password, verify_password
@@ -40,13 +41,14 @@ def providers():
 
 # ---------- 이메일 ----------
 @router.post("/signup", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def signup(body: SignupIn, db: DB):
+def signup(body: SignupIn, db: DB, background: BackgroundTasks):
     email = body.email.lower()
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="이미 가입된 이메일이에요")
     user = User(email=email, nickname=body.nickname, password_hash=hash_password(body.password))
     db.add(user)
     db.commit()
+    background.add_task(notify_admin, f"🎄 새 가입자: {user.nickname} (이메일)")
     return _user_out(user)
 
 
@@ -87,18 +89,23 @@ def _require_kakao() -> None:
 
 
 @router.get("/kakao/login", dependencies=[Depends(_require_kakao)])
-def kakao_login(request: Request):
+def kakao_login(request: Request, notify: bool = Query(False, description="관리자 카톡 알림 연결 (talk_message 동의)")):
     """카카오 인가 페이지로 보낸다. CSRF 방지용 state를 HttpOnly 쿠키에 저장한다."""
     # state 쿠키는 콜백을 받을 주소에 저장돼야 한다. 다른 주소(배포별 주소, 예전 도메인 등)로
     # 들어왔다면 콜백 주소의 로그인으로 먼저 옮긴다.
     callback = urlsplit(get_settings().kakao_redirect_uri)
     if callback.netloc and request.url.netloc != callback.netloc:
+        qs = f"?{request.url.query}" if request.url.query else ""
         return RedirectResponse(
-            f"{callback.scheme}://{callback.netloc}/api/auth/kakao/login",
+            f"{callback.scheme}://{callback.netloc}/api/auth/kakao/login{qs}",
             status_code=status.HTTP_307_TEMPORARY_REDIRECT,
         )
-    state = secrets.token_urlsafe(24)
-    res = RedirectResponse(authorize_url(state), status_code=status.HTTP_307_TEMPORARY_REDIRECT)
+    # 알림 연결 요청이면 state 앞에 표시를 붙인다. state는 쿠키와 그대로 비교하므로 바꿔치기할 수 없다.
+    state = ("n." if notify else "") + secrets.token_urlsafe(24)
+    res = RedirectResponse(
+        authorize_url(state, scope="talk_message" if notify else None),
+        status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+    )
     res.set_cookie(
         STATE_COOKIE,
         state,
@@ -115,6 +122,7 @@ def kakao_login(request: Request):
 async def kakao_callback(
     request: Request,
     db: DB,
+    background: BackgroundTasks,
     kakao: Annotated[KakaoClient, Depends(get_kakao_client)],
     code: str | None = None,
     state: str | None = None,
@@ -145,6 +153,15 @@ async def kakao_callback(
         user = User(kakao_id=profile.id, email=email, nickname=nickname)
         db.add(user)
         db.commit()
+        background.add_task(notify_admin, f"🎄 새 가입자: {user.nickname} (카카오)")
+
+    # 관리자가 카톡 알림을 연결한 경우에만, 관리자 본인 토큰을 저장한다
+    if state.startswith("n.") and get_settings().is_admin(user.id):
+        tokens = profile.tokens
+        if tokens and "talk_message" in tokens.scope.split() and tokens.refresh_token:
+            save_notify_token(db, user.id, tokens)
+            return _finish(f"/admin#notify=connected&token={create_access_token(user.id)}")
+        return _finish(f"/admin#notify=denied&token={create_access_token(user.id)}")
 
     # 토큰은 URL fragment로 넘겨 서버 로그나 Referer에 남지 않게 한다
     return _finish(f"/#token={create_access_token(user.id)}")

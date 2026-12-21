@@ -18,7 +18,7 @@ def test_admin_api_is_forbidden_for_others(client, auth):
     assert client.get("/api/auth/me", headers=auth).json()["is_admin"] is False
 
 
-def test_admin_preview_never_shows_messages_before_christmas(client, auth, admin, tree):
+def test_admin_preview_shows_real_messages(client, auth, admin, tree):
     tree = tree["slug"]
     client.post(f"/api/trees/{tree}/ornaments", json={**ORNAMENT, "message": "친구의 비밀 메시지"})
     mine = client.post("/api/trees", json={"title": "관리자 트리"}, headers=admin).json()["slug"]
@@ -29,12 +29,14 @@ def test_admin_preview_never_shows_messages_before_christmas(client, auth, admin
     assert {t["slug"]: t["mine"] for t in trees} == {tree: False, mine: True}
     assert client.get("/api/admin/stats", headers=admin).json() == {"users": 2, "trees": 2, "ornaments": 2}
 
-    # 25일 전에는 관리자 본인 트리도 예시 문구만 보인다
+    # 관리자는 25일 전이라도 어떤 트리든 실제 메시지를 본다
     own = client.get(f"/api/admin/trees/{mine}/preview", headers=admin).json()
-    assert own["real"] is False and "나한테 온 메시지" not in str(own)
-    assert own["messages"][0]["author_name"] == ORNAMENT["author_name"]
+    assert own["real"] is True and own["messages"][0]["message"] == "나한테 온 메시지"
     other = client.get(f"/api/admin/trees/{tree}/preview", headers=admin).json()
-    assert other["real"] is False and "친구의 비밀 메시지" not in str(other)
+    assert other["messages"][0]["message"] == "친구의 비밀 메시지"
+    # 트리 주인은 여전히 25일 전에 볼 수 없다
+    assert client.get(f"/api/trees/{tree}/messages", headers=auth).status_code == 423
+    assert client.get(f"/api/admin/trees/{tree}/preview", headers=auth).status_code == 403
     # 공개 메시지 API는 여전히 잠겨 있다
     assert client.get(f"/api/trees/{mine}/messages", headers=admin).status_code == 423
 

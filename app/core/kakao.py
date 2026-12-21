@@ -7,6 +7,7 @@
 4. https://kapi.kakao.com/v2/user/me 로 회원번호와 닉네임을 읽는다
 
 카카오 토큰은 사용자 식별에만 쓰고 저장하지 않는다. 이후 인증은 서비스 자체 JWT로 한다.
+예외: 관리자가 카톡 알림을 연결할 때(scope=talk_message)는 관리자 본인 토큰만 저장한다 (app/core/notify.py).
 """
 
 from dataclasses import dataclass
@@ -26,13 +27,23 @@ class KakaoError(Exception):
 
 
 @dataclass
+class KakaoTokens:
+    access_token: str
+    refresh_token: str | None
+    expires_in: int
+    scope: str
+
+
+@dataclass
 class KakaoProfile:
     id: int
     nickname: str | None
     email: str | None
+    tokens: KakaoTokens | None = None
 
 
-def authorize_url(state: str) -> str:
+def authorize_url(state: str, scope: str | None = None) -> str:
+    """scope를 주면 추가 동의를 받는다. 관리자 카톡 알림 연결에 talk_message를 쓴다."""
     s = get_settings()
     query = {
         "client_id": s.kakao_rest_api_key,
@@ -40,6 +51,8 @@ def authorize_url(state: str) -> str:
         "response_type": "code",
         "state": state,
     }
+    if scope:
+        query["scope"] = scope
     return f"{AUTHORIZE_URL}?{urlencode(query)}"
 
 
@@ -61,12 +74,20 @@ class KakaoClient:
             token_res = await client.post(TOKEN_URL, data=data)
             if token_res.status_code != 200:
                 raise KakaoError(f"token exchange failed: {token_res.status_code}")
-            access_token = token_res.json()["access_token"]
+            token = token_res.json()
+            access_token = token["access_token"]
 
             me_res = await client.get(USER_ME_URL, headers={"Authorization": f"Bearer {access_token}"})
             if me_res.status_code != 200:
                 raise KakaoError(f"user info failed: {me_res.status_code}")
-        return parse_profile(me_res.json())
+        profile = parse_profile(me_res.json())
+        profile.tokens = KakaoTokens(
+            access_token=access_token,
+            refresh_token=token.get("refresh_token"),
+            expires_in=int(token.get("expires_in", 0)),
+            scope=token.get("scope", ""),
+        )
+        return profile
 
 
 def parse_profile(body: dict) -> KakaoProfile:
