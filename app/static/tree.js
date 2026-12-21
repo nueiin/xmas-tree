@@ -1,4 +1,4 @@
-import { api, auth, el, kindDot, KINDS } from "/static/app.js";
+import { api, auth, copyText, el, kindDot, KINDS } from "/static/app.js";
 import { LedTree3D } from "/static/led3d.js";
 import { mountCarolButton } from "/static/carol-button.js";
 
@@ -140,8 +140,8 @@ async function loadMessages() {
 }
 
 $("copy").addEventListener("click", async () => {
-  await navigator.clipboard.writeText($("share-url").value);
-  $("copy").textContent = "복사했어요";
+  const ok = await copyText($("share-url").value);
+  $("copy").textContent = ok ? "복사했어요" : "복사 실패";
   setTimeout(() => ($("copy").textContent = "링크 복사"), 1500);
 });
 
