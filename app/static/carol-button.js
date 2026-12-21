@@ -9,12 +9,22 @@ export const CAROLS = KO;
 const OFF_KEY = "carol_off";
 
 // 첫 터치·클릭·키 입력 때 캐롤을 켠다. 캐롤 버튼을 누른 경우는 버튼이 직접 켜므로 건너뛴다.
+// iOS는 스크롤하려고 닿은 터치처럼 "재생 허락"으로 치지 않는 입력도 있어서,
+// 소리가 실제로 나기 시작할 때까지(오디오가 running 상태가 될 때까지) 매 입력마다 다시 시도한다.
 function autoStart(player, btn) {
-  const events = ["click", "touchend", "keydown"];
+  const events = ["pointerup", "touchend", "click", "keydown"];
+  const done = () => events.forEach((t) => window.removeEventListener(t, start, true));
   const start = (e) => {
-    events.forEach((t) => window.removeEventListener(t, start, true));
-    if (btn.contains(e.target) || player.playing) return;
-    player.play();
+    if (localStorage.getItem(OFF_KEY) === "1") return done(); // 그사이 사용자가 껐다
+    if (btn.contains(e.target)) return; // 버튼이 알아서 켜고 끈다
+    if (!player.playing) {
+      player.play();
+    } else {
+      player._unmuteOnIOS();
+    }
+    player.ctx.resume().then(() => {
+      if (player.ctx.state === "running") done();
+    });
   };
   events.forEach((t) => window.addEventListener(t, start, true));
 }
