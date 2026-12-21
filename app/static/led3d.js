@@ -138,16 +138,31 @@ export class LedTree3D {
     const lights = [];
     // 나선형 전구 줄 3가닥
     for (let s = 0; s < 3; s++) {
-      const n = 70;
+      const n = 96;
       for (let i = 0; i < n; i++) {
         const t = i / n;
         const h = 0.04 + t * 0.86;
         const ang = (t * 5.5 + s / 3) * 360;
-        lights.push({ ...surfacePoint(h, ang), r: 1.03, color: cols[(i + s) % cols.length], phase: rnd() * 6.28, speed: 1.5 + rnd() * 2 });
+        // chase: 전구 줄을 따라 위로 흐르는 밝은 물결의 위치(0~1)
+        lights.push({ ...surfacePoint(h, ang), r: 1.03, color: cols[(i + s) % cols.length], phase: rnd() * 6.28, speed: 1.5 + rnd() * 2, chase: t });
       }
     }
+    // 금빛 가랜드: 전구 줄과 반대로 감기는 반짝이 줄 2가닥
+    const tinsel = [];
+    for (let s = 0; s < 2; s++) {
+      for (let i = 0; i <= 260; i++) {
+        const t = i / 260;
+        const h = 0.06 + t * 0.8;
+        const ang = -(t * 3.2 + s / 2) * 360;
+        const p = surfacePoint(h, ang);
+        tinsel.push({ x: p.x * 1.02, y: p.y - Math.sin(t * 60) * 0.006, z: p.z * 1.02, glint: rnd() });
+      }
+    }
+    this.tinsel = tinsel;
+    // 배경에 내리는 눈
+    this.snow = Array.from({ length: 70 }, () => ({ x: rnd(), y: rnd(), r: 0.6 + rnd() * 1.8, v: 0.02 + rnd() * 0.05, drift: rnd() * 6.28 }));
     // 가지 사이사이 흩뿌린 전구
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 150; i++) {
       const h = Math.sqrt(rnd()) * 0.88;
       const ang = rnd() * 360;
       const p = surfacePoint(h, ang);
@@ -273,6 +288,28 @@ export class LedTree3D {
     g.fillStyle = this.opts.background;
     g.fillRect(0, 0, this.w, this.h);
 
+    // 트리 뒤로 은은하게 번지는 빛무리 (숨 쉬듯 밝아졌다 어두워진다)
+    const mid = this.project({ x: 0, y: 0.42, z: 0 });
+    const haloR = this.scale * (0.62 + 0.03 * Math.sin(time * 0.8));
+    const halo = g.createRadialGradient(mid.sx, mid.sy, 0, mid.sx, mid.sy, haloR);
+    halo.addColorStop(0, "rgba(255,200,120,.16)");
+    halo.addColorStop(0.5, "rgba(255,170,90,.06)");
+    halo.addColorStop(1, "rgba(255,170,90,0)");
+    g.fillStyle = halo;
+    g.fillRect(0, 0, this.w, this.h);
+
+    // 내리는 눈
+    g.fillStyle = "#ffffff";
+    for (const f of this.snow) {
+      const y = ((f.y + time * f.v) % 1) * this.h;
+      const x = (f.x * this.w + Math.sin(time * 0.6 + f.drift) * 12 + this.w) % this.w;
+      g.globalAlpha = 0.25 + 0.35 * (f.r / 2.4);
+      g.beginPath();
+      g.arc(x, y, f.r, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+
     // 바닥 그림자와 줄기
     const base = this.project({ x: 0, y: 0, z: 0 });
     g.fillStyle = "rgba(0,0,0,.35)";
@@ -297,6 +334,7 @@ export class LedTree3D {
     // 전구와 오너먼트를 깊이순으로 함께 그린다
     const items = [];
     for (const l of this.lights) items.push({ kind: "light", l, p: this.project(l) });
+    for (const t of this.tinsel) items.push({ kind: "tinsel", t, p: this.project(t) });
     for (const o of this.ornaments) items.push({ kind: "orn", o, p: this.project(surfacePoint(o.height, o.angle)) });
     items.sort((a, b) => a.p.z - b.p.z);
 
@@ -305,15 +343,31 @@ export class LedTree3D {
     const lightOn = (y) => (rt === null ? 1 : Math.max(0, Math.min(1, ((rt - 0.4) / 2.2 - y / 0.9) * 8 + 1)));
     for (const it of items) {
       const depth = (it.p.z + 0.45) / 0.9; // 0 뒤 ~ 1 앞
+      if (it.kind === "tinsel") {
+        // 반짝이 가랜드: 앞쪽일수록 밝고, 가끔 하얗게 번쩍인다
+        if (lightOn(it.t.y) <= 0) continue;
+        const k = it.p.f * (this.scale / 360);
+        const sparkle = Math.max(0, Math.sin(time * 3 + it.t.glint * 40)) ** 12;
+        g.globalAlpha = (0.25 + 0.6 * depth) * (0.7 + 0.3 * sparkle);
+        g.fillStyle = sparkle > 0.5 ? "#fff8e0" : "#e8b84a";
+        g.beginPath();
+        g.arc(it.p.sx, it.p.sy, (0.7 + 0.6 * depth + sparkle) * k, 0, Math.PI * 2);
+        g.fill();
+        g.globalAlpha = 1;
+        continue;
+      }
       if (it.kind === "light") {
         const on = lightOn(it.l.y);
         if (on <= 0) continue;
         // 막 켜진 전구는 잠깐 더 밝게 번쩍인다
         const flash = on < 1 ? 1.8 : 1;
         const tw = 0.55 + 0.45 * Math.sin(time * it.l.speed + it.l.phase);
-        const a = Math.min(1, (0.15 + 0.85 * depth) * (0.35 + 0.65 * tw) * on * flash);
+        // 전구 줄을 따라 아래에서 위로 흐르는 밝은 물결 (3.5초마다)
+        const wave = it.l.chase === undefined ? 0
+          : Math.max(0, 1 - Math.abs(((time / 3.5 - it.l.chase) % 1 + 1) % 1 - 0.5) * 12);
+        const a = Math.min(1, (0.15 + 0.85 * depth) * (0.35 + 0.65 * tw + wave) * on * flash);
         const k = it.p.f * (this.scale / 360);
-        const size = (5 + 4 * depth) * k;
+        const size = (5 + 4 * depth) * k * (1 + 0.6 * wave);
         g.globalCompositeOperation = "lighter";
         g.globalAlpha = a * 0.7;
         g.drawImage(glowSprite(it.l.color), it.p.sx - size, it.p.sy - size, size * 2, size * 2);
@@ -322,6 +376,18 @@ export class LedTree3D {
         g.beginPath();
         g.arc(it.p.sx, it.p.sy, (0.9 + 0.9 * depth) * k, 0, Math.PI * 2);
         g.fill();
+        // 앞쪽 전구 몇 개가 번갈아 십자 모양으로 반짝인다
+        const glint = depth > 0.6 ? Math.max(0, Math.sin(time * 0.9 + it.l.phase * 7)) ** 40 : 0;
+        if (glint > 0.05) {
+          const L = 14 * k * glint;
+          g.globalAlpha = glint * a;
+          g.strokeStyle = "#ffffff";
+          g.lineWidth = 1;
+          g.beginPath();
+          g.moveTo(it.p.sx - L, it.p.sy); g.lineTo(it.p.sx + L, it.p.sy);
+          g.moveTo(it.p.sx, it.p.sy - L); g.lineTo(it.p.sx, it.p.sy + L);
+          g.stroke();
+        }
         g.globalAlpha = 1;
         g.globalCompositeOperation = "source-over";
       } else {
@@ -351,17 +417,17 @@ export class LedTree3D {
       const ss = this.scale * 0.1 * pulse * boom;
       g.globalAlpha = starOn;
       g.drawImage(glowSprite("#ffd98a", 96), top.sx - ss, top.sy - ss, ss * 2, ss * 2);
-      if (boom > 1) {
-        g.strokeStyle = "#ffe9b0";
-        g.lineWidth = 2;
-        g.globalAlpha = (boom - 1) / 3 * 0.6;
-        for (let i = 0; i < 12; i++) {
-          const a = (i / 12) * Math.PI * 2 + time;
-          g.beginPath();
-          g.moveTo(top.sx, top.sy);
-          g.lineTo(top.sx + Math.cos(a) * ss * 1.6, top.sy + Math.sin(a) * ss * 1.6);
-          g.stroke();
-        }
+      // 별에서 뻗어 나가며 천천히 도는 빛줄기 (공개 순간엔 크게 번쩍인다)
+      g.strokeStyle = "#ffe9b0";
+      g.lineWidth = boom > 1 ? 2 : 1.2;
+      g.globalAlpha = starOn * (boom > 1 ? (boom - 1) / 3 * 0.6 : 0.22);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + time * (boom > 1 ? 1 : 0.25);
+        const len = ss * (i % 2 ? 1.1 : 1.6);
+        g.beginPath();
+        g.moveTo(top.sx, top.sy);
+        g.lineTo(top.sx + Math.cos(a) * len, top.sy + Math.sin(a) * len);
+        g.stroke();
       }
       g.globalAlpha = 1;
       g.globalCompositeOperation = "source-over";
