@@ -56,7 +56,8 @@ function glowSprite(color, size = 64) {
   return c;
 }
 
-const FLY_MS = 700; // 공개 연출에서 불빛 하나가 날아와 자리 잡는 시간
+// 공개 연출 시간표(초): 전구가 아래에서 위로 켜지는 구간과 별이 켜지는 때
+const WAVE_START = 0.4, WAVE_LEN = 3.6, STAR_AT = WAVE_START + WAVE_LEN + 0.2;
 
 export class LedTree3D {
   /**
@@ -89,23 +90,24 @@ export class LedTree3D {
   }
 
   /**
-   * 크리스마스 공개 연출 (약 6초).
-   * 꺼진 트리 → 아래에서 위로 전구가 차례로 켜짐 → 꼭대기 별 점화와 빛 폭발 →
-   * 불빛(오너먼트)이 하나씩 톡톡 튀어나옴 → 금빛 불꽃이 쏟아짐. 트리는 그동안 한 바퀴 돈다.
+   * 크리스마스 공개 연출 (약 5초).
+   * 꺼진 트리가 돌면서 아래에서 위로 전구가 켜지고, 친구들의 불빛도 같은 물결에 톡톡 켜진다 →
+   * 꼭대기 별 점화와 빛 폭발, 금빛 불꽃이 쏟아진다 → 회전이 서서히 멈춘다.
    * @returns {Promise<void>} 연출이 끝나면 풀린다
    */
   reveal() {
     if (this.reduced) return Promise.resolve();
     const now = performance.now();
     this._reveal = { start: now };
-    // 별이 켜진 뒤, 트리가 도는 동안 친구들의 불빛이 하나씩 날아와 달린다.
-    // 간격은 0.45초, 불빛이 많으면 전체가 8초 안에 끝나도록 줄인다.
-    const order = [...this.ornaments].sort((a, b) => a.height - b.height);
-    const gap = Math.min(450, 8000 / Math.max(1, order.length));
-    order.forEach((o, i) => { o._popAt = now + 3200 + i * gap; o._born = null; o._landed = false; });
+    // 트리가 도는 동안 전구가 아래에서 위로 켜지고, 친구들의 불빛도 그 높이에 물결이 닿을 때 함께 켜진다.
+    for (const o of this.ornaments) {
+      o._popAt = now + (WAVE_START + (o.height / 0.9) * WAVE_LEN) * 1000;
+      o._born = null;
+      o._landed = false;
+    }
     this._particles = [];
-    const total = 3200 + order.length * gap + FLY_MS;
-    this._reveal.spinUntil = total / 1000; // 이때까지 돌다가 서서히 멈춘다
+    const total = (STAR_AT + 1.2) * 1000;
+    this._reveal.spinUntil = STAR_AT; // 별이 켜질 때까지 돌다가 서서히 멈춘다
     this.revealMs = total;
     return new Promise((r) => setTimeout(() => { this._reveal = null; r(); }, total + 2000));
   }
@@ -444,25 +446,14 @@ export class LedTree3D {
     for (const t of this.tinsel) items.push({ kind: "tinsel", t, p: this.project(t) });
     const nowMs = performance.now();
     for (const o of this.ornaments) {
-      const s = surfacePoint(o.height, o.angle);
-      let fly = 1;
-      if (o._popAt && !o._landed) {
-        if (nowMs < o._popAt) continue; // 아직 차례가 아니다
-        fly = Math.min(1, (nowMs - o._popAt) / FLY_MS);
-      }
-      // 날아오는 중: 트리 바깥 위쪽에서 나선을 그리며 제자리로 내려앉는다
-      const e = 1 - (1 - fly) ** 3;
-      const out = 1 + 2.2 * (1 - e), spin = (1 - e) * 1.4;
-      const pos = fly < 1
-        ? { x: (s.x * Math.cos(spin) - s.z * Math.sin(spin)) * out, y: s.y + 0.35 * (1 - e), z: (s.x * Math.sin(spin) + s.z * Math.cos(spin)) * out }
-        : s;
-      items.push({ kind: "orn", o, p: this.project(pos), fly });
+      if (o._popAt && !o._landed && nowMs < o._popAt) continue; // 아직 전구 물결이 닿지 않았다
+      items.push({ kind: "orn", o, p: this.project(surfacePoint(o.height, o.angle)) });
     }
     items.sort((a, b) => a.p.z - b.p.z);
 
     const rt = this._rt();
-    // 공개 연출: 0.4~2.6초 동안 아래(y=0)에서 위(y=0.9)로 전구가 켜진다
-    const lightOn = (y) => (rt === null ? 1 : Math.max(0, Math.min(1, ((rt - 0.4) / 2.2 - y / 0.9) * 8 + 1)));
+    // 공개 연출: WAVE_START부터 WAVE_LEN초 동안 아래(y=0)에서 위(y=0.9)로 전구가 켜진다
+    const lightOn = (y) => (rt === null ? 1 : Math.max(0, Math.min(1, ((rt - WAVE_START) / WAVE_LEN - y / 0.9) * 8 + 1)));
     for (const it of items) {
       const depth = (it.p.z + 0.45) / 0.9; // 0 뒤 ~ 1 앞
       if (it.kind === "bauble") {
@@ -519,14 +510,7 @@ export class LedTree3D {
         g.globalCompositeOperation = "source-over";
       } else {
         if (it.o._popAt && !it.o._landed) {
-          if (it.fly < 1) {
-            // 날아오는 동안 금빛 꼬리를 남긴다
-            if (Math.random() < 0.7) this._particles.push({ x: it.p.sx, y: it.p.sy, vx: (Math.random() - 0.5) * 0.6, vy: Math.random() * 0.4,
-              life: 0.8, decay: 0.03, color: "#ffd98a", size: 1.2 });
-            this.drawOrnament(it.o, it.p, Math.max(depth, 0.7), time);
-            continue;
-          }
-          // 자리에 닿는 순간 톡 튀어나오며 불꽃이 터진다
+          // 물결이 닿는 순간 톡 튀어나오며 불꽃이 터진다
           it.o._landed = true;
           it.o._born = performance.now();
           this._burst(it.p.sx, it.p.sy, 18, 2.4);
@@ -535,10 +519,10 @@ export class LedTree3D {
       }
     }
 
-    // 꼭대기 별 (공개 연출에서는 2.6초에 점화)
+    // 꼭대기 별 (공개 연출에서는 STAR_AT초에 점화)
     const top = this.project({ x: 0, y: 0.98, z: 0 });
-    const starOn = rt === null ? 1 : Math.max(0, Math.min(1, (rt - 2.6) / 0.3));
-    if (rt !== null && rt >= 2.6 && !this._reveal.starBurst) {
+    const starOn = rt === null ? 1 : Math.max(0, Math.min(1, (rt - STAR_AT) / 0.3));
+    if (rt !== null && rt >= STAR_AT && !this._reveal.starBurst) {
       this._reveal.starBurst = true;
       this._burst(top.sx, top.sy, 120, 5);
     }
@@ -546,7 +530,7 @@ export class LedTree3D {
       g.globalCompositeOperation = "lighter";
       const pulse = 1 + 0.12 * Math.sin(time * 2);
       // 점화 직후 1초 동안 크게 번쩍이며 빛줄기가 퍼진다
-      const boom = rt !== null && rt > 2.6 && rt < 3.8 ? 1 + 3 * Math.sin(((rt - 2.6) / 1.2) * Math.PI) : 1;
+      const boom = rt !== null && rt > STAR_AT && rt < STAR_AT + 1.2 ? 1 + 3 * Math.sin(((rt - STAR_AT) / 1.2) * Math.PI) : 1;
       const ss = this.scale * 0.1 * pulse * boom;
       g.globalAlpha = starOn;
       g.drawImage(glowSprite("#ffd98a", 96), top.sx - ss, top.sy - ss, ss * 2, ss * 2);
