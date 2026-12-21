@@ -56,10 +56,10 @@ function glowSprite(color, size = 64) {
   return c;
 }
 
-// 공개 연출 시간표(초): 빈 트리가 돌다가 WAVE_START부터 WAVE_LEN초 동안 전구와 불빛이 하나씩 켜지고, 이어서 별이 켜진다
+// 공개 연출 시간표(초): 빈 트리가 돌다가 WAVE_START부터 WAVE_LEN초 동안 전구와 불빛이 아래부터 하나씩 켜지고, 이어서 별이 켜진다
 const WAVE_START = 0.8, WAVE_LEN = 4.4, STAR_AT = WAVE_START + WAVE_LEN + 0.3;
-// 켜지는 차례 k(0~1)를 시각으로: 처음엔 드문드문 하나씩, 갈수록 우르르 켜진다
-const onTime = (k) => WAVE_START + Math.sqrt(k) * WAVE_LEN;
+// 높이 y(0~0.92)를 켜지는 시각으로: 아래에 있는 것부터 하나씩 차례로 켜진다
+const onTime = (y) => WAVE_START + Math.min(1, y / 0.92) * WAVE_LEN;
 
 /**
  * 산타 썰매 실루엣을 (0,0) 근처, 오른쪽을 향해 그린다. 길이 약 100, 높이 약 30.
@@ -205,7 +205,7 @@ export class LedTree3D {
 
   /**
    * 크리스마스 공개 연출 (약 7초).
-   * 전구도 불빛도 없는 빈 트리가 돌다가, 전구와 친구들의 불빛이 여기저기서 하나씩 켜지며 점점 빨라진다 →
+   * 전구도 불빛도 없는 빈 트리가 돌다가, 전구와 친구들의 불빛이 아래에서부터 하나씩 차례로 켜진다 →
    * 꼭대기 별 점화와 빛 폭발, 금빛 불꽃이 쏟아진다 → 회전이 서서히 멈춘다.
    * @returns {Promise<void>} 연출이 끝나면 풀린다
    */
@@ -214,11 +214,9 @@ export class LedTree3D {
     const now = performance.now();
     this._reveal = { start: now };
     // 트리가 도는 동안 전구가 아래에서 위로 켜지고, 친구들의 불빛도 그 높이에 물결이 닿을 때 함께 켜진다.
-    // 친구들 불빛은 무작위 차례로 고르게 나눠, 전구 사이사이에서 하나씩 켜진다
-    const shuffled = [...this.ornaments].sort(() => Math.random() - 0.5);
-    shuffled.forEach((o, i) => { o._k = (i + 0.5) / shuffled.length; });
+    // 친구들 불빛도 전구와 같은 차례로, 자기 높이에 닿을 때 켜진다
     for (const o of this.ornaments) {
-      o._popAt = now + onTime(o._k) * 1000;
+      o._popAt = now + onTime(o.height) * 1000;
       o._born = null;
       o._landed = false;
     }
@@ -270,7 +268,7 @@ export class LedTree3D {
         const h = 0.04 + t * 0.86;
         const ang = (t * 5.5 + s / 3) * 360;
         // chase: 전구 줄을 따라 위로 흐르는 밝은 물결의 위치(0~1)
-        lights.push({ ...surfacePoint(h, ang), r: 1.03, color: cols[(i + s) % cols.length], phase: rnd() * 6.28, speed: 1.5 + rnd() * 2, chase: t, order: rnd() });
+        lights.push({ ...surfacePoint(h, ang), r: 1.03, color: cols[(i + s) % cols.length], phase: rnd() * 6.28, speed: 1.5 + rnd() * 2, chase: t });
       }
     }
     // 금빛 가랜드: 전구 줄과 반대로 감기는 반짝이 줄 2가닥
@@ -281,7 +279,7 @@ export class LedTree3D {
         const h = 0.06 + t * 0.8;
         const ang = -(t * 3.2 + s / 2) * 360;
         const p = surfacePoint(h, ang);
-        tinsel.push({ x: p.x * 1.02, y: p.y - Math.sin(t * 60) * 0.006, z: p.z * 1.02, glint: rnd(), order: rnd() });
+        tinsel.push({ x: p.x * 1.02, y: p.y - Math.sin(t * 60) * 0.006, z: p.z * 1.02, glint: rnd() });
       }
     }
     this.tinsel = tinsel;
@@ -291,7 +289,7 @@ export class LedTree3D {
       const h = 0.1 + Math.pow(rnd(), 0.9) * 0.72;
       const p = surfacePoint(h, rnd() * 360);
       const [c1, c2] = baubleCols[i % baubleCols.length];
-      return { x: p.x * 0.98, y: p.y, z: p.z * 0.98, c1, c2, phase: rnd() * 6.28, order: rnd() };
+      return { x: p.x * 0.98, y: p.y, z: p.z * 0.98, c1, c2, phase: rnd() * 6.28 };
     });
     // 트리 아래 선물 상자 [각도(정면 0), 거리, 크기, 상자색, 리본색]
     this.gifts = [
@@ -312,7 +310,7 @@ export class LedTree3D {
       const ang = rnd() * 360;
       const p = surfacePoint(h, ang);
       const inset = 0.75 + rnd() * 0.25;
-      lights.push({ x: p.x * inset, y: p.y, z: p.z * inset, r: 1, color: cols[i % cols.length], phase: rnd() * 6.28, speed: 1 + rnd() * 3, order: rnd() });
+      lights.push({ x: p.x * inset, y: p.y, z: p.z * inset, r: 1, color: cols[i % cols.length], phase: rnd() * 6.28, speed: 1 + rnd() * 3 });
     }
     // 잎(어두운 초록 점): 원뿔의 부피감을 만든다
     const needles = [];
@@ -569,18 +567,18 @@ export class LedTree3D {
     items.sort((a, b) => a.p.z - b.p.z);
 
     const rt = this._rt();
-    // 공개 연출: 전구, 가랜드, 장식 볼이 저마다의 차례(order)에 하나씩 켜진다
-    const lightOn = (k) => (rt === null ? 1 : Math.max(0, Math.min(1, (rt - onTime(k)) * 5)));
+    // 공개 연출: 전구, 가랜드, 장식 볼이 아래에서부터 하나씩 차례로 켜진다
+    const lightOn = (y) => (rt === null ? 1 : Math.max(0, Math.min(1, (rt - onTime(y)) * 5)));
     for (const it of items) {
       const depth = (it.p.z + 0.45) / 0.9; // 0 뒤 ~ 1 앞
       if (it.kind === "bauble") {
-        if (lightOn(it.b.order) <= 0) continue;
+        if (lightOn(it.b.y) <= 0) continue;
         this.drawBauble(it.b, it.p, depth, time);
         continue;
       }
       if (it.kind === "tinsel") {
         // 반짝이 가랜드: 앞쪽일수록 밝고, 가끔 하얗게 번쩍인다
-        if (lightOn(it.t.order) <= 0) continue;
+        if (lightOn(it.t.y) <= 0) continue;
         const k = it.p.f * (this.scale / 360);
         const sparkle = Math.max(0, Math.sin(time * 3 + it.t.glint * 40)) ** 12;
         g.globalAlpha = (0.25 + 0.6 * depth) * (0.7 + 0.3 * sparkle);
@@ -592,7 +590,7 @@ export class LedTree3D {
         continue;
       }
       if (it.kind === "light") {
-        const on = lightOn(it.l.order);
+        const on = lightOn(it.l.y);
         if (on <= 0) continue;
         // 막 켜진 전구는 잠깐 더 밝게 번쩍인다
         const flash = on < 1 ? 1.8 : 1;
