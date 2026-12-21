@@ -58,6 +58,35 @@ export class CarolPlayer {
     this.onchange = null; // (playing, song) => void
   }
 
+  /**
+   * 아이폰 무음 스위치를 켜 두면 Web Audio 소리가 나지 않는다.
+   * 이 페이지 소리를 "음악 재생"으로 알려 무음 모드에서도 들리게 한다.
+   * 반드시 사용자가 버튼을 누른 순간(play 안)에 불러야 한다.
+   */
+  _unmuteOnIOS() {
+    // Safari 17+: 오디오 세션을 음악 재생용으로 바꾼다
+    if (navigator.audioSession) {
+      try { navigator.audioSession.type = "playback"; } catch {}
+      return;
+    }
+    // 그보다 오래된 iOS: 조용한 <audio>를 함께 틀어 두면 재생 모드로 바뀐다
+    if (!this._silent) {
+      const rate = 8000, n = rate / 2; // 0.5초짜리 무음 WAV
+      const buf = new ArrayBuffer(44 + n);
+      const v = new DataView(buf);
+      const str = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+      str(0, "RIFF"); v.setUint32(4, 36 + n, true); str(8, "WAVEfmt ");
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+      str(36, "data"); v.setUint32(40, n, true);
+      new Uint8Array(buf, 44).fill(128); // 8비트 무음
+      this._silent = new Audio(URL.createObjectURL(new Blob([buf], { type: "audio/wav" })));
+      this._silent.loop = true;
+      this._silent.setAttribute("playsinline", "");
+    }
+    this._silent.play().catch(() => {});
+  }
+
   _setup() {
     if (this.ctx) return;
     const ctx = (this.ctx = new (window.AudioContext || window.webkitAudioContext)());
@@ -185,6 +214,7 @@ export class CarolPlayer {
   }
 
   play(index = this.index) {
+    this._unmuteOnIOS();
     this._setup();
     this.stop(false);
     this.ctx.resume();
@@ -199,6 +229,7 @@ export class CarolPlayer {
 
   stop(notify = true) {
     clearTimeout(this._timer);
+    this._silent?.pause();
     if (this.bus) {
       const bus = this.bus;
       const now = this.ctx.currentTime;
