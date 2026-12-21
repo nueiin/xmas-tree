@@ -59,6 +59,118 @@ function glowSprite(color, size = 64) {
 // 공개 연출 시간표(초): 전구가 아래에서 위로 켜지는 구간과 별이 켜지는 때
 const WAVE_START = 0.4, WAVE_LEN = 3.6, STAR_AT = WAVE_START + WAVE_LEN + 0.2;
 
+/**
+ * 산타 썰매 실루엣을 (0,0) 근처, 오른쪽을 향해 그린다. 길이 약 100, 높이 약 30.
+ * 루돌프는 날아가는 자세(앞다리는 앞으로, 뒷다리는 뒤로 쭉)로 살짝 출렁인다.
+ */
+function drawSleighShape(g, time) {
+  // 썰매 날: 뒤에서 앞으로 길게 뻗어 앞에서 동그랗게 말린다
+  g.lineWidth = 1.4;
+  g.beginPath();
+  g.moveTo(-22, 9);
+  g.lineTo(6, 9);
+  g.bezierCurveTo(13, 9, 15, 4, 12, 1.5);
+  g.bezierCurveTo(10, 0, 8.5, 2.5, 10.5, 3.5);
+  g.stroke();
+  g.lineWidth = 1;
+  for (const sx of [-15, -2]) { g.beginPath(); g.moveTo(sx, 4); g.lineTo(sx - 1, 9); g.stroke(); }
+  // 썰매 몸통: 뒤가 높게 말려 올라간 곡선
+  g.beginPath();
+  g.moveTo(-20, 4.5);
+  g.bezierCurveTo(-25, 2, -26, -7, -21, -9);
+  g.bezierCurveTo(-19, -10, -18, -8, -19, -6);
+  g.bezierCurveTo(-18, -2, -10, -1, 0, -1.5);
+  g.bezierCurveTo(4, -1.5, 6, 0, 7, 3);
+  g.bezierCurveTo(6, 5, 2, 5, -20, 4.5);
+  g.fill();
+  // 선물 자루
+  g.beginPath();
+  g.moveTo(-18, -1.5);
+  g.bezierCurveTo(-20, -6, -17, -10, -14, -9.5);
+  g.bezierCurveTo(-12.5, -11, -11, -10.5, -11.5, -9);
+  g.bezierCurveTo(-9.5, -7, -10, -3.5, -11, -1.5);
+  g.fill();
+  // 산타: 몸, 머리, 끝이 늘어진 모자와 방울, 고삐 쥔 팔
+  g.beginPath(); g.ellipse(-4, -5, 4.6, 4.4, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(-3.2, -11.5, 2.6, 0, Math.PI * 2); g.fill();
+  g.beginPath();
+  g.moveTo(-6, -12.5);
+  g.bezierCurveTo(-5, -17, -1, -17, 0.5, -13);
+  g.lineTo(-6, -12.5);
+  g.fill();
+  g.beginPath(); g.moveTo(-5.5, -15.5); g.quadraticCurveTo(-9, -16, -9.5, -13); g.lineWidth = 1.6; g.stroke();
+  g.beginPath(); g.arc(-9.6, -12.4, 1.2, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 1.6;
+  g.beginPath(); g.moveTo(-2, -6); g.lineTo(3, -5); g.stroke();
+
+  // 고삐: 산타 손에서 맨 앞 루돌프까지 살짝 늘어진다
+  g.lineWidth = 0.6;
+  g.beginPath();
+  g.moveTo(3, -5);
+  g.quadraticCurveTo(25, -1, 47, -7);
+  g.quadraticCurveTo(62, -9, 76, -9);
+  g.stroke();
+
+  // 루돌프 두 쌍(뒤 쌍은 조금 작게), 앞쪽 루돌프는 빨간 코
+  const deer = [[28, 0, 0.92], [52, 1.3, 0.96], [76, 2.6, 1]];
+  for (const [rx, ph, k] of deer) {
+    const bob = Math.sin(time * 5 + ph) * 1.2;
+    const swing = Math.sin(time * 5 + ph) * 0.1; // 다리를 살짝 모았다 뻗는다
+    g.save();
+    g.translate(rx, -6 + bob);
+    g.scale(k, k);
+    // 몸통
+    g.beginPath();
+    g.moveTo(-8, 0);
+    g.bezierCurveTo(-9, -3.5, -3, -4.2, 3, -3.6);
+    g.bezierCurveTo(6, -3.4, 7.5, -2, 7, 0.5);
+    g.bezierCurveTo(6, 2.6, -5, 3, -8, 0);
+    g.fill();
+    // 꼬리
+    g.beginPath(); g.moveTo(-8, -1); g.lineTo(-10.5, -2.6); g.lineTo(-8.5, 0.5); g.fill();
+    // 목과 머리
+    g.beginPath();
+    g.moveTo(4, -2.5);
+    g.bezierCurveTo(5.5, -5, 7, -7.5, 8, -9);
+    g.lineTo(10.5, -8.5);
+    g.bezierCurveTo(9, -6, 8, -3, 7, -0.5);
+    g.fill();
+    g.beginPath(); g.ellipse(10.2, -9.4, 2.6, 1.5, 0.35, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.moveTo(8.3, -10.2); g.lineTo(7, -11.6); g.lineTo(8.9, -10.8); g.fill(); // 귀
+    // 뿔: 뒤로 휘며 갈라진다
+    g.lineWidth = 0.75;
+    g.beginPath();
+    g.moveTo(9.2, -10.6); g.quadraticCurveTo(8.5, -14, 5.8, -15.5);
+    g.moveTo(8.7, -12.8); g.lineTo(10.6, -14.6);
+    g.moveTo(7.4, -14.6); g.lineTo(8, -16.6);
+    g.stroke();
+    // 다리: 앞다리는 앞으로, 뒷다리는 뒤로 뻗은 비행 자세
+    g.lineWidth = 1.1;
+    const leg = (pts) => {
+      g.beginPath();
+      g.moveTo(pts[0], pts[1]);
+      g.lineTo(pts[2], pts[3]);
+      g.lineTo(pts[4], pts[5]);
+      g.stroke();
+    };
+    const w = swing * 10;
+    leg([5, 1, 9 + w, 3, 13 + w, 3.5]); // 앞으로 쭉 뻗은 앞다리
+    leg([4, 1.5, 7.5 + w, 4.5, 6 + w, 7]); // 접은 앞다리
+    leg([-6, 1, -10 - w, 3.5, -14 - w, 4]); // 뒤로 쭉 뻗은 뒷다리
+    leg([-5, 1.5, -8 - w, 5, -10.5 - w, 6.5]); // 접은 뒷다리
+    g.restore();
+    if (k === 1) {
+      // 맨 앞 루돌프의 빨간 코
+      g.save();
+      g.globalCompositeOperation = "lighter";
+      g.drawImage(glowSprite("#ff5a6e", 32), rx + 10.4, -6 + bob - 11.6, 6, 6);
+      g.restore();
+    }
+  }
+}
+
+export { drawSleighShape };
+
 export class LedTree3D {
   /**
    * @param {HTMLCanvasElement} canvas
@@ -524,31 +636,20 @@ export class LedTree3D {
     const starOn = rt === null ? 1 : Math.max(0, Math.min(1, (rt - STAR_AT) / 0.3));
     if (rt !== null && rt >= STAR_AT && !this._reveal.starBurst) {
       this._reveal.starBurst = true;
-      this._burst(top.sx, top.sy, 120, 5);
+      this._burst(top.sx, top.sy, 40, 3);
     }
     if (starOn > 0) {
+      // 별은 트리를 가리지 않도록 작고 은은하게: 작은 빛망울만 천천히 숨 쉰다
       g.globalCompositeOperation = "lighter";
-      const pulse = 1 + 0.12 * Math.sin(time * 2);
-      // 점화 직후 1초 동안 크게 번쩍이며 빛줄기가 퍼진다
-      const boom = rt !== null && rt > STAR_AT && rt < STAR_AT + 1.2 ? 1 + 3 * Math.sin(((rt - STAR_AT) / 1.2) * Math.PI) : 1;
-      const ss = this.scale * 0.1 * pulse * boom;
-      g.globalAlpha = starOn;
+      const pulse = 1 + 0.06 * Math.sin(time * 2);
+      // 점화 직후 잠깐만 살짝 밝아진다
+      const boom = rt !== null && rt > STAR_AT && rt < STAR_AT + 0.8 ? 1 + 0.6 * Math.sin(((rt - STAR_AT) / 0.8) * Math.PI) : 1;
+      const ss = this.scale * 0.06 * pulse * boom;
+      g.globalAlpha = starOn * 0.7;
       g.drawImage(glowSprite("#ffd98a", 96), top.sx - ss, top.sy - ss, ss * 2, ss * 2);
-      // 별에서 뻗어 나가며 천천히 도는 빛줄기 (공개 순간엔 크게 번쩍인다)
-      g.strokeStyle = "#ffe9b0";
-      g.lineWidth = boom > 1 ? 2 : 1.2;
-      g.globalAlpha = starOn * (boom > 1 ? (boom - 1) / 3 * 0.6 : 0.22);
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2 + time * (boom > 1 ? 1 : 0.25);
-        const len = ss * (i % 2 ? 1.1 : 1.6);
-        g.beginPath();
-        g.moveTo(top.sx, top.sy);
-        g.lineTo(top.sx + Math.cos(a) * len, top.sy + Math.sin(a) * len);
-        g.stroke();
-      }
       g.globalAlpha = 1;
       g.globalCompositeOperation = "source-over";
-      this.drawStar(top.sx, top.sy, this.scale * 0.045 * (0.6 + 0.4 * starOn), "#fff3cf");
+      this.drawStar(top.sx, top.sy, this.scale * 0.034 * (0.6 + 0.4 * starOn), "#ffe9b0");
     }
 
     // 금빛 불꽃 입자 (중력으로 떨어지며 사라진다)
@@ -619,58 +720,12 @@ export class LedTree3D {
     g.save();
     g.translate(x, y);
     g.rotate(tilt);
-    g.scale(u, u);
-    // 그림자처럼 어두운 실루엣에 달빛 테두리를 둘러, 달 앞에서도 밤하늘에서도 보이게 한다
-    g.globalAlpha = fade * 0.9;
-    g.fillStyle = g.strokeStyle = "#060a16";
-    g.shadowColor = "rgba(170,195,240,.75)";
-    g.shadowBlur = 4;
-    g.lineWidth = 1;
-    g.lineCap = "round";
-
-    // 썰매: 바닥 날과 몸통
-    g.beginPath();
-    g.moveTo(-14, 8); g.lineTo(10, 8); g.quadraticCurveTo(16, 8, 15, 3);
-    g.stroke();
-    g.beginPath();
-    g.moveTo(-14, 5); g.lineTo(8, 5); g.quadraticCurveTo(12, 0, 9, -3);
-    g.lineTo(-9, -3); g.quadraticCurveTo(-14, -4, -15, -8); g.quadraticCurveTo(-16, 0, -14, 5);
-    g.fill();
-    g.fillRect(-8, 5, 1.2, 3); g.fillRect(5, 5, 1.2, 3);
-    // 산타: 몸, 머리, 고깔모자, 선물 자루
-    g.beginPath(); g.ellipse(-3, -6, 4.5, 4, 0, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.arc(-2, -12, 2.6, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.moveTo(-4.5, -13); g.lineTo(0.5, -13); g.lineTo(-5, -18); g.closePath(); g.fill();
-    g.beginPath(); g.arc(-10, -6, 3.6, 0, Math.PI * 2); g.fill();
-
-    // 고삐
-    g.beginPath();
-    g.moveTo(1, -7); g.quadraticCurveTo(16, -4, 26, -6); g.lineTo(64, -6);
-    g.stroke();
-
-    // 루돌프와 친구들: 다리를 번갈아 차며 달린다
-    for (let i = 0; i < 3; i++) {
-      const rx = 30 + i * 17, ry = -7 + Math.sin(time * 9 + i) * 1.2;
-      const leg = Math.sin(time * 12 + i * 1.3) * 3;
-      g.beginPath(); g.ellipse(rx, ry, 6, 2.6, 0, 0, Math.PI * 2); g.fill(); // 몸
-      g.beginPath(); g.moveTo(rx + 4, ry - 1); g.lineTo(rx + 7.5, ry - 6); g.stroke(); // 목
-      g.beginPath(); g.ellipse(rx + 8.5, ry - 6.5, 2.4, 1.4, -0.3, 0, Math.PI * 2); g.fill(); // 머리
-      g.beginPath(); // 뿔
-      g.moveTo(rx + 7.5, ry - 7.5); g.lineTo(rx + 6, ry - 11); g.lineTo(rx + 4.5, ry - 12);
-      g.moveTo(rx + 6.3, ry - 10); g.lineTo(rx + 8, ry - 12);
-      g.stroke();
-      g.beginPath(); // 다리
-      g.moveTo(rx + 3.5, ry + 1.5); g.lineTo(rx + 5 + leg, ry + 6);
-      g.moveTo(rx - 3.5, ry + 1.5); g.lineTo(rx - 5 - leg, ry + 6);
-      g.stroke();
-      if (i === 2) { // 맨 앞 루돌프의 빨간 코
-        g.save();
-        g.globalAlpha = fade;
-        g.globalCompositeOperation = "lighter";
-        g.drawImage(glowSprite("#ff5a6e", 32), rx + 7, ry - 10.5, 8, 8);
-        g.restore();
-      }
-    }
+    g.scale(u * 0.9, u * 0.9);
+    // 밤하늘보다 한 톤 밝은 남색 실루엣. 달 앞을 지날 때는 검은 그림자처럼 또렷해진다.
+    g.globalAlpha = fade;
+    g.fillStyle = g.strokeStyle = "#1c2648";
+    g.lineCap = g.lineJoin = "round";
+    drawSleighShape(g, time);
     g.restore();
     g.globalAlpha = 1;
   }
