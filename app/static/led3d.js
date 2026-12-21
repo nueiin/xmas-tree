@@ -636,23 +636,21 @@ export class LedTree3D {
 
     // 꼭대기 별 (공개 연출에서는 STAR_AT초에 점화)
     const top = this.project({ x: 0, y: 0.98, z: 0 });
-    const starOn = rt === null ? 1 : Math.max(0, Math.min(1, (rt - STAR_AT) / 0.3));
-    if (rt !== null && rt >= STAR_AT && !this._reveal.starBurst) {
-      this._reveal.starBurst = true;
-      this._burst(top.sx, top.sy, 40, 3);
-    }
+    // 공개 때 별은 불꽃 없이 1초 동안 서서히 밝아지며 켜진다
+    const sk = rt === null ? 1 : Math.max(0, Math.min(1, (rt - STAR_AT) / 1));
+    const starOn = 1 - (1 - sk) ** 3;
     if (starOn > 0) {
       // 별은 트리를 가리지 않도록 작고 은은하게: 작은 빛망울만 천천히 숨 쉰다
       g.globalCompositeOperation = "lighter";
       const pulse = 1 + 0.06 * Math.sin(time * 2);
-      // 점화 직후 잠깐만 살짝 밝아진다
-      const boom = rt !== null && rt > STAR_AT && rt < STAR_AT + 0.8 ? 1 + 0.6 * Math.sin(((rt - STAR_AT) / 0.8) * Math.PI) : 1;
-      const ss = this.scale * 0.06 * pulse * boom;
+      const ss = this.scale * 0.06 * pulse;
       g.globalAlpha = starOn * 0.7;
       g.drawImage(glowSprite("#ffd98a", 96), top.sx - ss, top.sy - ss, ss * 2, ss * 2);
       g.globalAlpha = 1;
       g.globalCompositeOperation = "source-over";
-      this.drawStar(top.sx, top.sy, this.scale * 0.034 * (0.6 + 0.4 * starOn), "#ffe9b0");
+      g.globalAlpha = starOn;
+      this.drawStar(top.sx, top.sy, this.scale * 0.034 * (0.85 + 0.15 * starOn), "#ffe9b0");
+      g.globalAlpha = 1;
     }
 
     // 금빛 불꽃 입자 (중력으로 떨어지며 사라진다)
