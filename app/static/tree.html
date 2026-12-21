@@ -9,6 +9,12 @@
 <!-- 글꼴은 화면 그리기를 막지 않게 따로 불러오고, 오기 전에는 기본 글꼴로 보인다 -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@300;400;500&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/static/style.css">
+<!-- 모듈을 한꺼번에 미리 받아, tree.js를 다 받은 뒤에야 나머지를 받기 시작하는 대기 시간을 없앤다 -->
+<link rel="modulepreload" href="/static/tree.js">
+<link rel="modulepreload" href="/static/app.js">
+<link rel="modulepreload" href="/static/led3d.js">
+<link rel="modulepreload" href="/static/carol-button.js">
+<link rel="modulepreload" href="/static/carol.js">
 </head>
 <body>
 <header class="topbar">
