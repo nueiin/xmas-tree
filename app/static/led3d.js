@@ -159,6 +159,25 @@ export class LedTree3D {
       }
     }
     this.tinsel = tinsel;
+    // 장식 볼: 친구들이 다는 불빛보다 작고, 금속처럼 반짝인다
+    const baubleCols = [["#d8283c", "#ff8a96"], ["#d9a032", "#fff0b0"], ["#b8c2d0", "#ffffff"], ["#2f62c8", "#a8c6ff"]];
+    this.baubles = Array.from({ length: 26 }, (_, i) => {
+      const h = 0.1 + Math.pow(rnd(), 0.9) * 0.72;
+      const p = surfacePoint(h, rnd() * 360);
+      const [c1, c2] = baubleCols[i % baubleCols.length];
+      return { x: p.x * 0.98, y: p.y, z: p.z * 0.98, c1, c2, phase: rnd() * 6.28 };
+    });
+    // 트리 아래 선물 상자 [각도, 거리, 크기, 상자색, 리본색]
+    this.gifts = [
+      [25, 0.34, 0.085, "#c8323f", "#ffd98a"],
+      [95, 0.38, 0.07, "#2f6fd0", "#ffffff"],
+      [160, 0.33, 0.09, "#2e9e6a", "#ffe9b0"],
+      [230, 0.37, 0.075, "#e8b84a", "#c8323f"],
+      [300, 0.35, 0.08, "#f0f0f4", "#d63a54"],
+    ].map(([ang, r, size, box, ribbon]) => {
+      const a = (ang * Math.PI) / 180;
+      return { x: Math.sin(a) * r, y: -0.04, z: Math.cos(a) * r, size, box, ribbon };
+    });
     // 배경에 내리는 눈
     this.snow = Array.from({ length: 70 }, () => ({ x: rnd(), y: rnd(), r: 0.6 + rnd() * 1.8, v: 0.02 + rnd() * 0.05, drift: rnd() * 6.28 }));
     // 가지 사이사이 흩뿌린 전구
@@ -310,14 +329,39 @@ export class LedTree3D {
     }
     g.globalAlpha = 1;
 
-    // 바닥 그림자와 줄기
-    const base = this.project({ x: 0, y: 0, z: 0 });
-    g.fillStyle = "rgba(0,0,0,.35)";
+    // 바닥 그림자
+    const ground = this.project({ x: 0, y: -0.04, z: 0 });
+    const sh = g.createRadialGradient(ground.sx, ground.sy, 0, ground.sx, ground.sy, this.scale * 0.48);
+    sh.addColorStop(0, "rgba(0,0,0,.45)");
+    sh.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = sh;
+    g.save();
+    g.translate(ground.sx, ground.sy);
+    g.scale(1, 0.16);
     g.beginPath();
-    g.ellipse(base.sx, base.sy + 6, this.scale * 0.36, this.scale * 0.05, 0, 0, Math.PI * 2);
+    g.arc(0, 0, this.scale * 0.48, 0, Math.PI * 2);
     g.fill();
-    g.fillStyle = "#2a1b10";
-    g.fillRect(base.sx - this.scale * 0.03, base.sy - this.scale * 0.02, this.scale * 0.06, this.scale * 0.07);
+    g.restore();
+
+    // 줄기: 아래로 갈수록 살짝 굵어지고, 가운데가 밝은 원통처럼 칠한다. 윗부분은 잎에 가려진다.
+    const tTop = this.project({ x: 0, y: 0.04, z: 0 });
+    const tw0 = this.scale * 0.022, tw1 = this.scale * 0.032;
+    const bark = g.createLinearGradient(ground.sx - tw1, 0, ground.sx + tw1, 0);
+    bark.addColorStop(0, "#1a0f08");
+    bark.addColorStop(0.45, "#5a3a22");
+    bark.addColorStop(1, "#1a0f08");
+    g.fillStyle = bark;
+    g.beginPath();
+    g.moveTo(tTop.sx - tw0, tTop.sy);
+    g.lineTo(tTop.sx + tw0, tTop.sy);
+    g.lineTo(ground.sx + tw1, ground.sy);
+    g.quadraticCurveTo(ground.sx, ground.sy + tw1 * 0.35, ground.sx - tw1, ground.sy);
+    g.closePath();
+    g.fill();
+
+    // 선물 상자: 트리 뒤쪽은 잎보다 먼저, 앞쪽은 잎 다음에 그린다
+    const gifts = this.gifts.map((b) => ({ b, p: this.project(b) })).sort((a, b) => a.p.z - b.p.z);
+    for (const it of gifts) if (it.p.z < 0) this.drawGift(it.b, it.p);
 
     // 잎: 뒤에서 앞으로
     const pts = this.needles.map((n) => ({ n, p: this.project(n) })).sort((a, b) => a.p.z - b.p.z);
@@ -331,8 +375,11 @@ export class LedTree3D {
       g.fill();
     }
 
+    for (const it of gifts) if (it.p.z >= 0) this.drawGift(it.b, it.p);
+
     // 전구와 오너먼트를 깊이순으로 함께 그린다
     const items = [];
+    for (const b of this.baubles) items.push({ kind: "bauble", b, p: this.project(b) });
     for (const l of this.lights) items.push({ kind: "light", l, p: this.project(l) });
     for (const t of this.tinsel) items.push({ kind: "tinsel", t, p: this.project(t) });
     for (const o of this.ornaments) items.push({ kind: "orn", o, p: this.project(surfacePoint(o.height, o.angle)) });
@@ -343,6 +390,11 @@ export class LedTree3D {
     const lightOn = (y) => (rt === null ? 1 : Math.max(0, Math.min(1, ((rt - 0.4) / 2.2 - y / 0.9) * 8 + 1)));
     for (const it of items) {
       const depth = (it.p.z + 0.45) / 0.9; // 0 뒤 ~ 1 앞
+      if (it.kind === "bauble") {
+        if (lightOn(it.b.y) <= 0) continue;
+        this.drawBauble(it.b, it.p, depth, time);
+        continue;
+      }
       if (it.kind === "tinsel") {
         // 반짝이 가랜드: 앞쪽일수록 밝고, 가끔 하얗게 번쩍인다
         if (lightOn(it.t.y) <= 0) continue;
@@ -467,6 +519,97 @@ export class LedTree3D {
       const o = this.ornaments.find((x) => x.id === this.highlight.id);
       if (o) this.drawBubble(this.project(surfacePoint(o.height, o.angle)), `${o.author_name}님이 달았어요`);
     }
+  }
+
+  /** 작은 금속 장식 볼. 하이라이트가 반짝이고 가끔 십자 빛이 번진다. */
+  drawBauble(b, p, depth, time) {
+    const g = this.ctx;
+    const k = p.f * (this.scale / 360);
+    const r = (3.2 + 1.8 * depth) * k;
+    g.globalAlpha = 0.45 + 0.55 * depth;
+    const grd = g.createRadialGradient(p.sx - r * 0.4, p.sy - r * 0.4, r * 0.05, p.sx, p.sy, r);
+    grd.addColorStop(0, "#ffffff");
+    grd.addColorStop(0.25, b.c2);
+    grd.addColorStop(0.7, b.c1);
+    grd.addColorStop(1, "#00000099");
+    g.fillStyle = grd;
+    g.beginPath();
+    g.arc(p.sx, p.sy, r, 0, Math.PI * 2);
+    g.fill();
+    // 고리
+    g.fillStyle = "#d9b45a";
+    g.fillRect(p.sx - r * 0.25, p.sy - r * 1.15, r * 0.5, r * 0.3);
+    // 반짝임: 트리가 돌며 빛을 받는 순간처럼 하이라이트가 번쩍인다
+    const sparkle = Math.max(0, Math.sin(time * 1.7 + b.phase * 5)) ** 16 * depth;
+    if (sparkle > 0.03) {
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = sparkle;
+      const s = r * 3.2;
+      g.drawImage(glowSprite("#ffffff", 32), p.sx - r * 0.4 - s / 2, p.sy - r * 0.4 - s / 2, s, s);
+      g.strokeStyle = "#ffffff";
+      g.lineWidth = 1;
+      const L = r * 3 * sparkle;
+      g.beginPath();
+      g.moveTo(p.sx - r * 0.4 - L, p.sy - r * 0.4); g.lineTo(p.sx - r * 0.4 + L, p.sy - r * 0.4);
+      g.moveTo(p.sx - r * 0.4, p.sy - r * 0.4 - L); g.lineTo(p.sx - r * 0.4, p.sy - r * 0.4 + L);
+      g.stroke();
+      g.globalCompositeOperation = "source-over";
+    }
+    g.globalAlpha = 1;
+  }
+
+  /** 리본 묶은 선물 상자. 바닥 한가운데 점 p에 놓인다. */
+  drawGift(b, p) {
+    const g = this.ctx;
+    const s = b.size * p.f * this.scale;
+    const x = p.sx - s / 2, y = p.sy - s * 0.8;
+    const lid = s * 0.22;
+    const shade = 0.6 + 0.4 * ((p.z + 0.45) / 0.9);
+    g.save();
+    g.globalAlpha = 1;
+    // 바닥 그림자
+    g.fillStyle = "rgba(0,0,0,.45)";
+    g.beginPath();
+    g.ellipse(p.sx + s * 0.1, p.sy, s * 0.75, s * 0.12, 0, 0, Math.PI * 2);
+    g.fill();
+    // 앞면
+    g.fillStyle = b.box;
+    g.fillRect(x, y, s, s * 0.8);
+    g.fillStyle = `rgba(0,0,0,${(1 - shade) * 0.8 + 0.08})`;
+    g.fillRect(x, y, s, s * 0.8);
+    // 윗면
+    g.fillStyle = b.box;
+    g.beginPath();
+    g.moveTo(x, y); g.lineTo(x + s * 0.18, y - lid); g.lineTo(x + s * 1.18, y - lid); g.lineTo(x + s, y);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "rgba(255,255,255,.18)";
+    g.fill();
+    // 옆면
+    g.fillStyle = "rgba(0,0,0,.35)";
+    g.beginPath();
+    g.moveTo(x + s, y); g.lineTo(x + s * 1.18, y - lid); g.lineTo(x + s * 1.18, y + s * 0.8 - lid); g.lineTo(x + s, y + s * 0.8);
+    g.closePath();
+    g.fillStyle = b.box;
+    g.fill();
+    g.fillStyle = "rgba(0,0,0,.4)";
+    g.fill();
+    // 리본
+    g.fillStyle = b.ribbon;
+    const rw = Math.max(1.5, s * 0.12);
+    g.fillRect(x + s / 2 - rw / 2, y, rw, s * 0.8);
+    g.beginPath();
+    g.moveTo(x + s * 0.59 - rw / 2, y - lid); g.lineTo(x + s * 0.59 + rw / 2, y - lid);
+    g.lineTo(x + s / 2 + rw / 2, y); g.lineTo(x + s / 2 - rw / 2, y);
+    g.closePath();
+    g.fill();
+    // 나비 리본
+    const bx = x + s * 0.55, by = y - lid / 2;
+    g.beginPath();
+    g.ellipse(bx - s * 0.11, by - s * 0.05, s * 0.12, s * 0.07, -0.5, 0, Math.PI * 2);
+    g.ellipse(bx + s * 0.11, by - s * 0.05, s * 0.12, s * 0.07, 0.5, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
   }
 
   drawOrnament(o, p, depth, time) {
