@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>오너먼트 트리</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@300;400;500&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 글꼴은 화면 그리기를 막지 않게 따로 불러오고, 오기 전에는 기본 글꼴로 보인다 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@300;400;500&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -13,7 +15,7 @@
   <a class="brand" href="/">오너먼트 트리</a>
   <nav><a href="/" style="color: inherit; text-decoration: none">내 트리</a></nav>
 </header>
-<main class="page">
+<main class="page" aria-busy="true">
   <div class="art">
     <canvas class="tree3d" id="tree" tabindex="0" aria-label="3D 크리스마스 트리. 드래그하거나 방향키로 돌려 볼 수 있어요"></canvas>
     <p class="hint" id="rotate-hint">드래그해서 트리를 돌려보세요</p>
@@ -22,12 +24,12 @@
   <aside>
     <div>
       <div class="eyebrow">MERRY CHRISTMAS</div>
-      <h1 id="title" class="glow">트리를 불러오는 중…</h1>
-      <div class="muted" id="count" style="margin-top:8px"></div>
+      <h1 id="title" class="glow skeleton" aria-label="트리를 불러오는 중">&nbsp;</h1>
+      <div class="muted skeleton" id="count" style="margin-top:8px">&nbsp;</div>
     </div>
     <div class="countdown" id="countdown">
       <div class="muted" style="font-size:13px" id="countdown-label">메시지 공개까지</div>
-      <div class="units">
+      <div class="units skeleton">
         <div><b id="cd-d">-</b><small>DAYS</small></div>
         <div><b id="cd-h">-</b><small>HOURS</small></div>
         <div><b id="cd-m">-</b><small>MIN</small></div>
@@ -42,7 +44,7 @@
       <select id="carol-pick"><option value="jingle">징글벨</option><option value="silent">고요한 밤</option><option value="wish">We Wish You a Merry Christmas</option></select>
     </label>
     <span class="viewers" id="viewers" hidden></span>
-    <button class="btn btn-gold" id="open-form" type="button">불빛 하나 달아주기</button>
+    <button class="btn btn-gold skeleton" id="open-form" type="button">불빛 하나 달아주기</button>
 
     <form class="sheet" id="write" hidden>
       <h2 style="font-size:24px">어떤 불빛을 달까요?</h2>

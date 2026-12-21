@@ -193,6 +193,9 @@ export class LedTree3D {
     this.highlight = null; // 말풍선을 띄울 오너먼트 id
     // 크리스마스 꾸밈을 보일지. 25일 0시 이후(또는 관리자 미리보기)에만 켠다.
     this.festive = !!opts.festive;
+    // 트리 정보를 불러오는 동안에는 전구 없는 어두운 트리만 돌린다(로딩 화면). ready()로 불을 켠다.
+    this.loading = !!opts.loading;
+    this.readyAt = null;
     this.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.buildLights();
     this.bindInput();
@@ -241,6 +244,17 @@ export class LedTree3D {
       this._particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.4, life: 1,
         decay: 0.006 + Math.random() * 0.01, color: ["#ffd98a", "#fff3cf", "#ff9aa8", "#9ad7ff"][i % 4], size: 1 + Math.random() * 2 });
     }
+  }
+
+  /** 불러오기가 끝나면 호출: 팔레트를 정하고, reveal을 하지 않을 때는 전구를 0.5초 동안 켠다 */
+  ready({ palette, festive } = {}) {
+    if (palette && palette !== this.opts.palette) {
+      this.opts.palette = palette;
+      this.buildLights();
+    }
+    if (festive !== undefined) this.festive = festive;
+    this.loading = false;
+    this.readyAt = performance.now();
   }
 
   setOrnaments(list) { this.ornaments = list; }
@@ -586,7 +600,9 @@ export class LedTree3D {
 
     const rt = this._rt();
     // 공개 연출: 전구, 가랜드, 장식 볼이 아래에서부터 하나씩 차례로 켜진다
-    const lightOn = (y) => (rt === null ? 1 : Math.max(0, Math.min(1, (rt - onTime(y)) * 5)));
+    // 로딩 중엔 모두 꺼 두고, 불러온 직후엔 0.5초 동안 한꺼번에 켠다
+    const fadeIn = this.loading ? 0 : this.readyAt ? Math.min(1, (performance.now() - this.readyAt) / 500) : 1;
+    const lightOn = (y) => (rt === null ? fadeIn : Math.max(0, Math.min(1, (rt - onTime(y)) * 5)));
     for (const it of items) {
       const depth = (it.p.z + 0.45) / 0.9; // 0 뒤 ~ 1 앞
       if (it.kind === "bauble") {
@@ -655,7 +671,7 @@ export class LedTree3D {
     // 꼭대기 별 (공개 연출에서는 STAR_AT초에 점화)
     const top = this.project({ x: 0, y: 0.98, z: 0 });
     // 공개 때 별은 불꽃 없이 1초 동안 서서히 밝아지며 켜진다
-    const sk = rt === null ? 1 : Math.max(0, Math.min(1, (rt - STAR_AT) / 1));
+    const sk = rt === null ? fadeIn : Math.max(0, Math.min(1, (rt - STAR_AT) / 1));
     const starOn = 1 - (1 - sk) ** 3;
     if (starOn > 0) {
       // 별은 트리를 가리지 않도록 작고 은은하게: 작은 빛망울만 천천히 숨 쉰다

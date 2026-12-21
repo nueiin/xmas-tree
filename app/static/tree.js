@@ -178,23 +178,33 @@ $("copy").addEventListener("click", async () => {
 });
 
 // ---------- 시작 ----------
+// 트리 정보를 기다리는 동안에도 어두운 트리가 먼저 돌고, 글자 자리는 스켈레톤으로 보인다
+led = new LedTree3D($("tree"), {
+  loading: true,
+  onPick: () => { $("write-error").textContent = ""; },
+  onPickMiss: () => { $("write-error").textContent = "트리 위를 눌러 주세요"; },
+});
+
+function endSkeleton() {
+  for (const n of document.querySelectorAll(".skeleton")) n.classList.remove("skeleton");
+  document.querySelector("main.page").removeAttribute("aria-busy");
+}
+
 (async () => {
   try {
     tree = await api(`/api/trees/${encodeURIComponent(slug)}`, { token: null });
   } catch {
+    endSkeleton();
+    led.ready();
     $("title").textContent = "트리를 찾을 수 없어요";
     $("countdown").hidden = $("open-form").hidden = true;
     return;
   }
   document.title = `${tree.title} | 오너먼트 트리`;
+  endSkeleton();
   $("title").textContent = tree.title;
   carol.useSong(tree.carol);
-  led = new LedTree3D($("tree"), {
-    festive: tree.is_unlocked,
-    palette: tree.theme,
-    onPick: () => { $("write-error").textContent = ""; },
-    onPickMiss: () => { $("write-error").textContent = "트리 위를 눌러 주세요"; },
-  });
+  led.ready({ palette: tree.theme, festive: tree.is_unlocked });
   tree.ornaments.forEach((o) => addOrnament(o));
   // 25일 0시 이후에는 누가 열든 트리가 화려하게 켜진다 (관리자 미리보기는 아래에서 따로 켠다)
   if (tree.is_unlocked) showReveal();
