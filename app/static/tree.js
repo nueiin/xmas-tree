@@ -143,6 +143,7 @@ async function startAdminPreview() {
   $("preview-banner").hidden = false;
   window.scrollTo({ top: 0 });
   // 트리 연출을 먼저 보여 주고, 메시지가 떠오를 즈음 아래로 내려간다
+  led.festive = true; // 미리보기에서는 25일 꾸밈까지 보여 준다
   showReveal().then(() => $("opened").scrollIntoView({ behavior: "smooth", block: "start" }));
 }
 
@@ -189,6 +190,7 @@ $("copy").addEventListener("click", async () => {
   $("title").textContent = tree.title;
   carol.useSong(tree.carol);
   led = new LedTree3D($("tree"), {
+    festive: tree.is_unlocked,
     palette: tree.theme,
     onPick: () => { $("write-error").textContent = ""; },
     onPickMiss: () => { $("write-error").textContent = "트리 위를 눌러 주세요"; },

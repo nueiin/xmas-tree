@@ -189,6 +189,8 @@ export class LedTree3D {
     this.vel = 0;
     this.pick = null; // 선택한 위치 {height, angle}
     this.highlight = null; // 말풍선을 띄울 오너먼트 id
+    // 크리스마스 꾸밈을 보일지. 25일 0시 이후(또는 관리자 미리보기)에만 켠다.
+    this.festive = !!opts.festive;
     this.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.buildLights();
     this.bindInput();
@@ -456,6 +458,8 @@ export class LedTree3D {
     }
     g.globalAlpha = 1;
 
+    // 크리스마스 꾸밈(달과 썰매, 선물 상자, 장식 볼, 가랜드)은 25일부터만 보인다
+    if (this.festive) {
     // 보름달 (썰매가 이 앞을 지나간다)
     const mr = Math.min(this.w, this.h) * 0.05;
     const mx = this.w * 0.8, my = this.h * 0.09;
@@ -477,6 +481,7 @@ export class LedTree3D {
     }
 
     this.drawSleigh(time);
+    }
 
     // 바닥 그림자
     const ground = this.project({ x: 0, y: -0.07, z: 0 });
@@ -536,7 +541,7 @@ export class LedTree3D {
     // 선물 상자는 바닥에 놓인 채로 두고, 트리가 돌아도 따라 돌지 않는다
     const yaw = this.yaw;
     this.yaw = 0;
-    const gifts = this.gifts.map((b) => ({ b, p: this.project(b) })).sort((a, b) => a.p.z - b.p.z);
+    const gifts = (this.festive ? this.gifts : []).map((b) => ({ b, p: this.project(b) })).sort((a, b) => a.p.z - b.p.z);
     this.yaw = yaw;
     for (const it of gifts) if (it.p.z < 0) this.drawGift(it.b, it.p);
 
@@ -556,9 +561,9 @@ export class LedTree3D {
 
     // 전구와 오너먼트를 깊이순으로 함께 그린다
     const items = [];
-    for (const b of this.baubles) items.push({ kind: "bauble", b, p: this.project(b) });
+    if (this.festive) for (const b of this.baubles) items.push({ kind: "bauble", b, p: this.project(b) });
     for (const l of this.lights) items.push({ kind: "light", l, p: this.project(l) });
-    for (const t of this.tinsel) items.push({ kind: "tinsel", t, p: this.project(t) });
+    if (this.festive) for (const t of this.tinsel) items.push({ kind: "tinsel", t, p: this.project(t) });
     const nowMs = performance.now();
     for (const o of this.ornaments) {
       if (o._popAt && !o._landed && nowMs < o._popAt) continue; // 아직 전구 물결이 닿지 않았다
