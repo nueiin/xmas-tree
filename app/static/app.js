@@ -92,6 +92,5 @@ export async function copyText(text) {
   }
 }
 
-/** 링크 모양 아이콘 (고정 SVG) */
-export const LINK_ICON =
-  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>';
+/** 링크 복사 아이콘 */
+export const LINK_ICON = "📎";

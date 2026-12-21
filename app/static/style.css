@@ -54,7 +54,7 @@ button { cursor: pointer; }
 .tree-row a { flex: 1; min-width: 0; }
 .icon-btn { flex: none; padding: 0 14px; border-radius: 14px; border: 1px solid #222c4d; background: var(--panel); color: var(--dim); font-size: 13px; }
 .icon-btn:hover { color: #ff9aa8; border-color: #ff9aa866; }
-.copy-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; color: var(--gold); }
+.copy-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; font-size: 18px; }
 .copy-btn:hover, .copy-btn.done { color: var(--gold-hi); border-color: var(--gold); }
 .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 14px; border: 1px solid #ff9aa855; background: #ff5a6e14; font-size: 13px; color: var(--muted); }
 .confirm span { flex: 1 1 180px; }

@@ -76,12 +76,12 @@ function treeItem(t, onRemoved) {
   const link = el("a", { href: `/t/${encodeURIComponent(t.slug)}` },
     el("span", {}, t.title), el("span", { class: "muted" }, `불빛 ${t.ornament_count}개`));
   const copy = el("button", { type: "button", class: "icon-btn copy-btn", "aria-label": `${t.title} 공유 링크 복사` });
-  copy.innerHTML = LINK_ICON;
+  copy.textContent = LINK_ICON;
   copy.addEventListener("click", async () => {
     const ok = await copyText(`${location.origin}/t/${encodeURIComponent(t.slug)}`);
     copy.textContent = ok ? "복사됨" : "복사 실패";
     copy.classList.add("done");
-    setTimeout(() => { copy.innerHTML = LINK_ICON; copy.classList.remove("done"); }, 1500);
+    setTimeout(() => { copy.textContent = LINK_ICON; copy.classList.remove("done"); }, 1500);
   });
   const del = el("button", { type: "button", class: "icon-btn", "aria-label": `${t.title} 삭제` }, "삭제");
   const confirmRow = el("div", { class: "confirm", hidden: true, role: "group", "aria-label": "삭제 확인" },
