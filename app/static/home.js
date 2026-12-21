@@ -106,8 +106,11 @@ async function showMember(me) {
   $("create-form").elements.title.placeholder = `예: ${me.nickname}의 트리`;
   const trees = await api("/api/trees/me");
   const list = $("my-trees");
+  // 트리는 한 사람당 하나만 만들 수 있다. 트리가 있으면 만들기 칸을 숨기고, 지우면 다시 보여준다.
   const empty = () => {
-    if (!list.querySelector(".tree-item")) {
+    const has = !!list.querySelector(".tree-item");
+    $("create-form").hidden = has;
+    if (!has) {
       list.replaceChildren(el("li", { class: "muted" }, "아직 트리가 없어요. 첫 트리를 만들어 보세요."));
     }
   };

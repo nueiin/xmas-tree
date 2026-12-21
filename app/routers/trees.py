@@ -39,6 +39,9 @@ def _new_slug(db) -> str:
 # ---------- 트리 ----------
 @router.post("", response_model=TreeSummary, status_code=status.HTTP_201_CREATED)
 def create_tree(body: TreeCreate, user: CurrentUser, db: DB, now: Now):
+    # 트리는 한 사람당 하나만 만들 수 있다
+    if db.scalar(select(Tree.id).where(Tree.owner_id == user.id).limit(1)):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="트리는 한 사람당 하나만 만들 수 있어요")
     tree = Tree(
         slug=_new_slug(db),
         owner_id=user.id,

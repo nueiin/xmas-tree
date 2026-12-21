@@ -42,10 +42,17 @@ def test_public_tree_hides_messages(client, tree):
 
 def test_my_trees_lists_counts(client, auth, tree):
     client.post(f"/api/trees/{tree['slug']}/ornaments", json=ORNAMENT)
-    client.post("/api/trees", json={"title": "두 번째"}, headers=auth)
     trees = client.get("/api/trees/me", headers=auth).json()
-    assert [t["title"] for t in trees] == ["두 번째", "산타의 트리"]
-    assert [t["ornament_count"] for t in trees] == [0, 1]
+    assert [(t["title"], t["ornament_count"]) for t in trees] == [("산타의 트리", 1)]
+
+
+def test_one_tree_per_user(client, auth, tree):
+    res = client.post("/api/trees", json={"title": "두 번째"}, headers=auth)
+    assert res.status_code == 409
+    assert res.json()["detail"] == "트리는 한 사람당 하나만 만들 수 있어요"
+    # 지우면 다시 만들 수 있다
+    assert client.delete(f"/api/trees/{tree['slug']}", headers=auth).status_code == 204
+    assert client.post("/api/trees", json={"title": "새 트리"}, headers=auth).status_code == 201
 
 
 def test_only_owner_can_update_or_delete(client, tree):
@@ -67,7 +74,8 @@ def test_tree_carol_choice(client, auth):
     res = client.post("/api/trees", json={"title": "캐롤 트리"}, headers=auth)
     assert res.status_code == 201 and res.json()["carol"] == "jingle"
     slug = res.json()["slug"]
-    res = client.post("/api/trees", json={"title": "고요", "carol": "silent"}, headers=auth)
+    other = signup_and_login(client, "elf@northpole.com", "요정")
+    res = client.post("/api/trees", json={"title": "고요", "carol": "silent"}, headers=other)
     assert res.json()["carol"] == "silent"
     res = client.patch(f"/api/trees/{slug}", json={"carol": "wish"}, headers=auth)
     assert res.status_code == 200 and res.json()["carol"] == "wish"
