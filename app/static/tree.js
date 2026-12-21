@@ -143,8 +143,14 @@ async function startAdminPreview() {
   $("preview-banner").hidden = false;
   window.scrollTo({ top: 0 });
   // 트리 연출을 먼저 보여 주고, 메시지가 떠오를 즈음 아래로 내려간다
-  setTimeout(() => $("opened").scrollIntoView({ behavior: "smooth", block: "start" }), 3000);
-  led.reveal();
+  showReveal().then(() => $("opened").scrollIntoView({ behavior: "smooth", block: "start" }));
+}
+
+// 트리 공개 연출을 틀고, 메시지 카드는 불빛이 다 달린 뒤에 떠오르게 한다
+function showReveal() {
+  const done = led.reveal();
+  $("messages").style.setProperty("--reveal-delay", `${(led.revealMs || 0) / 1000}s`);
+  return done;
 }
 
 function renderMessages(list) {
@@ -189,7 +195,7 @@ $("copy").addEventListener("click", async () => {
   });
   tree.ornaments.forEach((o) => addOrnament(o));
   // 25일 0시 이후에는 누가 열든 트리가 화려하게 켜진다 (관리자 미리보기는 아래에서 따로 켠다)
-  if (tree.is_unlocked) led.reveal();
+  if (tree.is_unlocked) showReveal();
   ornamentCount = tree.ornament_count;
   renderCount();
   renderKinds();

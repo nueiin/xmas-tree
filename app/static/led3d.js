@@ -56,6 +56,8 @@ function glowSprite(color, size = 64) {
   return c;
 }
 
+const FLY_MS = 700; // 공개 연출에서 불빛 하나가 날아와 자리 잡는 시간
+
 export class LedTree3D {
   /**
    * @param {HTMLCanvasElement} canvas
@@ -96,11 +98,16 @@ export class LedTree3D {
     if (this.reduced) return Promise.resolve();
     const now = performance.now();
     this._reveal = { start: now };
-    // 오너먼트는 별이 켜진 뒤 0.12초 간격으로 하나씩
+    // 별이 켜진 뒤, 트리가 도는 동안 친구들의 불빛이 하나씩 날아와 달린다.
+    // 간격은 0.45초, 불빛이 많으면 전체가 8초 안에 끝나도록 줄인다.
     const order = [...this.ornaments].sort((a, b) => a.height - b.height);
-    order.forEach((o, i) => { o._popAt = now + 3000 + i * 120; o._born = null; });
+    const gap = Math.min(450, 8000 / Math.max(1, order.length));
+    order.forEach((o, i) => { o._popAt = now + 3200 + i * gap; o._born = null; o._landed = false; });
     this._particles = [];
-    return new Promise((r) => setTimeout(() => { this._reveal = null; r(); }, 3000 + order.length * 120 + 2500));
+    const total = 3200 + order.length * gap + FLY_MS;
+    this._reveal.spinUntil = total / 1000; // 이때까지 돌다가 서서히 멈춘다
+    this.revealMs = total;
+    return new Promise((r) => setTimeout(() => { this._reveal = null; r(); }, total + 2000));
   }
 
   /** 공개 연출 경과 시간(초). 연출 중이 아니면 null */
@@ -294,7 +301,10 @@ export class LedTree3D {
       this.yaw += this.vel;
       // 공개 연출 동안 트리가 빠르게 돌다가 서서히 멈춘다 (약 한 바퀴)
       const rt = this._rt();
-      if (rt !== null && rt < 6) this.yaw += 0.035 * (1 - rt / 6);
+      if (rt !== null) {
+        const end = this._reveal.spinUntil;
+        this.yaw += 0.03 * (rt < end ? 1 : Math.max(0, 1 - (rt - end) / 1.5));
+      }
       this.vel *= 0.92;
       if (this.opts.autoRotate && idle && Math.abs(this.vel) < 0.001) this.yaw += 0.004;
     }
@@ -328,6 +338,28 @@ export class LedTree3D {
       g.fill();
     }
     g.globalAlpha = 1;
+
+    // 보름달 (썰매가 이 앞을 지나간다)
+    const mr = Math.min(this.w, this.h) * 0.05;
+    const mx = this.w * 0.8, my = this.h * 0.09;
+    const moonGlow = g.createRadialGradient(mx, my, mr * 0.8, mx, my, mr * 3.5);
+    moonGlow.addColorStop(0, "rgba(230,236,255,.18)");
+    moonGlow.addColorStop(1, "rgba(230,236,255,0)");
+    g.fillStyle = moonGlow;
+    g.fillRect(mx - mr * 4, my - mr * 4, mr * 8, mr * 8);
+    const moon = g.createRadialGradient(mx - mr * 0.3, my - mr * 0.3, mr * 0.1, mx, my, mr);
+    moon.addColorStop(0, "#fffbea");
+    moon.addColorStop(1, "#d9dcc8");
+    g.fillStyle = moon;
+    g.beginPath();
+    g.arc(mx, my, mr, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "rgba(150,150,130,.18)";
+    for (const [dx, dy, rr] of [[-0.3, 0.2, 0.22], [0.25, -0.2, 0.15], [0.3, 0.35, 0.12]]) {
+      g.beginPath(); g.arc(mx + dx * mr, my + dy * mr, rr * mr, 0, Math.PI * 2); g.fill();
+    }
+
+    this.drawSleigh(time);
 
     // 바닥 그림자
     const ground = this.project({ x: 0, y: -0.07, z: 0 });
@@ -410,7 +442,22 @@ export class LedTree3D {
     for (const b of this.baubles) items.push({ kind: "bauble", b, p: this.project(b) });
     for (const l of this.lights) items.push({ kind: "light", l, p: this.project(l) });
     for (const t of this.tinsel) items.push({ kind: "tinsel", t, p: this.project(t) });
-    for (const o of this.ornaments) items.push({ kind: "orn", o, p: this.project(surfacePoint(o.height, o.angle)) });
+    const nowMs = performance.now();
+    for (const o of this.ornaments) {
+      const s = surfacePoint(o.height, o.angle);
+      let fly = 1;
+      if (o._popAt && !o._landed) {
+        if (nowMs < o._popAt) continue; // 아직 차례가 아니다
+        fly = Math.min(1, (nowMs - o._popAt) / FLY_MS);
+      }
+      // 날아오는 중: 트리 바깥 위쪽에서 나선을 그리며 제자리로 내려앉는다
+      const e = 1 - (1 - fly) ** 3;
+      const out = 1 + 2.2 * (1 - e), spin = (1 - e) * 1.4;
+      const pos = fly < 1
+        ? { x: (s.x * Math.cos(spin) - s.z * Math.sin(spin)) * out, y: s.y + 0.35 * (1 - e), z: (s.x * Math.sin(spin) + s.z * Math.cos(spin)) * out }
+        : s;
+      items.push({ kind: "orn", o, p: this.project(pos), fly });
+    }
     items.sort((a, b) => a.p.z - b.p.z);
 
     const rt = this._rt();
@@ -471,12 +518,18 @@ export class LedTree3D {
         g.globalAlpha = 1;
         g.globalCompositeOperation = "source-over";
       } else {
-        if (it.o._popAt) {
-          if (performance.now() < it.o._popAt) continue;
-          if (!it.o._born) {
-            it.o._born = it.o._popAt;
-            this._burst(it.p.sx, it.p.sy, 14, 2.2);
+        if (it.o._popAt && !it.o._landed) {
+          if (it.fly < 1) {
+            // 날아오는 동안 금빛 꼬리를 남긴다
+            if (Math.random() < 0.7) this._particles.push({ x: it.p.sx, y: it.p.sy, vx: (Math.random() - 0.5) * 0.6, vy: Math.random() * 0.4,
+              life: 0.8, decay: 0.03, color: "#ffd98a", size: 1.2 });
+            this.drawOrnament(it.o, it.p, Math.max(depth, 0.7), time);
+            continue;
           }
+          // 자리에 닿는 순간 톡 튀어나오며 불꽃이 터진다
+          it.o._landed = true;
+          it.o._born = performance.now();
+          this._burst(it.p.sx, it.p.sy, 18, 2.4);
         }
         this.drawOrnament(it.o, it.p, depth, time);
       }
@@ -547,6 +600,95 @@ export class LedTree3D {
       const o = this.ornaments.find((x) => x.id === this.highlight.id);
       if (o) this.drawBubble(this.project(surfacePoint(o.height, o.angle)), `${o.author_name}님이 달았어요`);
     }
+  }
+
+  /**
+   * 산타와 루돌프 썰매 실루엣. 18초마다 한 번, 7초 동안 하늘 위쪽을 왼쪽에서 오른쪽으로 날아간다.
+   * 달빛을 받은 것처럼 옅은 푸른빛으로 칠하고, 뒤에 금빛 반짝이 꼬리를 남긴다.
+   */
+  drawSleigh(time) {
+    const period = 18, dur = 7;
+    const t = ((time - 3) % period + period) % period / dur;
+    if (t > 1 || time < 3) return;
+    const g = this.ctx;
+    const u = Math.min(this.w, 520) / 390; // 화면 크기에 맞춘 단위
+    const x = -120 * u + t * (this.w + 240 * u);
+    const y = this.h * (0.13 - 0.04 * Math.sin(t * Math.PI)) + Math.sin(time * 3) * 2;
+    const fade = Math.min(1, t * 6, (1 - t) * 6);
+    const tilt = -0.12 * Math.cos(t * Math.PI);
+
+    // 반짝이 꼬리
+    g.globalCompositeOperation = "lighter";
+    for (let i = 1; i <= 14; i++) {
+      const tt = t - i * 0.012;
+      if (tt < 0) break;
+      const px = -120 * u + tt * (this.w + 240 * u) - 4 * u;
+      const py = this.h * (0.13 - 0.04 * Math.sin(tt * Math.PI)) + 6 * u + Math.sin(i * 1.7 + time * 6) * 2;
+      g.globalAlpha = fade * (1 - i / 15) * 0.8;
+      g.fillStyle = i % 3 ? "#ffd98a" : "#ffffff";
+      g.beginPath();
+      g.arc(px, py, (1.6 - i * 0.08) * u, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalCompositeOperation = "source-over";
+
+    g.save();
+    g.translate(x, y);
+    g.rotate(tilt);
+    g.scale(u, u);
+    // 그림자처럼 어두운 실루엣에 달빛 테두리를 둘러, 달 앞에서도 밤하늘에서도 보이게 한다
+    g.globalAlpha = fade * 0.9;
+    g.fillStyle = g.strokeStyle = "#060a16";
+    g.shadowColor = "rgba(170,195,240,.75)";
+    g.shadowBlur = 4;
+    g.lineWidth = 1;
+    g.lineCap = "round";
+
+    // 썰매: 바닥 날과 몸통
+    g.beginPath();
+    g.moveTo(-14, 8); g.lineTo(10, 8); g.quadraticCurveTo(16, 8, 15, 3);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(-14, 5); g.lineTo(8, 5); g.quadraticCurveTo(12, 0, 9, -3);
+    g.lineTo(-9, -3); g.quadraticCurveTo(-14, -4, -15, -8); g.quadraticCurveTo(-16, 0, -14, 5);
+    g.fill();
+    g.fillRect(-8, 5, 1.2, 3); g.fillRect(5, 5, 1.2, 3);
+    // 산타: 몸, 머리, 고깔모자, 선물 자루
+    g.beginPath(); g.ellipse(-3, -6, 4.5, 4, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(-2, -12, 2.6, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.moveTo(-4.5, -13); g.lineTo(0.5, -13); g.lineTo(-5, -18); g.closePath(); g.fill();
+    g.beginPath(); g.arc(-10, -6, 3.6, 0, Math.PI * 2); g.fill();
+
+    // 고삐
+    g.beginPath();
+    g.moveTo(1, -7); g.quadraticCurveTo(16, -4, 26, -6); g.lineTo(64, -6);
+    g.stroke();
+
+    // 루돌프와 친구들: 다리를 번갈아 차며 달린다
+    for (let i = 0; i < 3; i++) {
+      const rx = 30 + i * 17, ry = -7 + Math.sin(time * 9 + i) * 1.2;
+      const leg = Math.sin(time * 12 + i * 1.3) * 3;
+      g.beginPath(); g.ellipse(rx, ry, 6, 2.6, 0, 0, Math.PI * 2); g.fill(); // 몸
+      g.beginPath(); g.moveTo(rx + 4, ry - 1); g.lineTo(rx + 7.5, ry - 6); g.stroke(); // 목
+      g.beginPath(); g.ellipse(rx + 8.5, ry - 6.5, 2.4, 1.4, -0.3, 0, Math.PI * 2); g.fill(); // 머리
+      g.beginPath(); // 뿔
+      g.moveTo(rx + 7.5, ry - 7.5); g.lineTo(rx + 6, ry - 11); g.lineTo(rx + 4.5, ry - 12);
+      g.moveTo(rx + 6.3, ry - 10); g.lineTo(rx + 8, ry - 12);
+      g.stroke();
+      g.beginPath(); // 다리
+      g.moveTo(rx + 3.5, ry + 1.5); g.lineTo(rx + 5 + leg, ry + 6);
+      g.moveTo(rx - 3.5, ry + 1.5); g.lineTo(rx - 5 - leg, ry + 6);
+      g.stroke();
+      if (i === 2) { // 맨 앞 루돌프의 빨간 코
+        g.save();
+        g.globalAlpha = fade;
+        g.globalCompositeOperation = "lighter";
+        g.drawImage(glowSprite("#ff5a6e", 32), rx + 7, ry - 10.5, 8, 8);
+        g.restore();
+      }
+    }
+    g.restore();
+    g.globalAlpha = 1;
   }
 
   /** 작은 금속 장식 볼. 하이라이트가 반짝이고 가끔 십자 빛이 번진다. */
