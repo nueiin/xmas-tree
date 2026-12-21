@@ -167,16 +167,16 @@ export class LedTree3D {
       const [c1, c2] = baubleCols[i % baubleCols.length];
       return { x: p.x * 0.98, y: p.y, z: p.z * 0.98, c1, c2, phase: rnd() * 6.28 };
     });
-    // 트리 아래 선물 상자 [각도, 거리, 크기, 상자색, 리본색]
+    // 트리 아래 선물 상자 [각도(정면 0), 거리, 크기, 상자색, 리본색]
     this.gifts = [
-      [25, 0.34, 0.085, "#c8323f", "#ffd98a"],
-      [95, 0.38, 0.07, "#2f6fd0", "#ffffff"],
-      [160, 0.33, 0.09, "#2e9e6a", "#ffe9b0"],
-      [230, 0.37, 0.075, "#e8b84a", "#c8323f"],
-      [300, 0.35, 0.08, "#f0f0f4", "#d63a54"],
+      [-72, 0.36, 0.08, "#f0f0f4", "#d63a54"],
+      [-40, 0.33, 0.095, "#c8323f", "#ffd98a"],
+      [-112, 0.34, 0.065, "#e8b84a", "#c8323f"],
+      [34, 0.32, 0.09, "#2e9e6a", "#ffe9b0"],
+      [66, 0.37, 0.07, "#2f6fd0", "#ffffff"],
     ].map(([ang, r, size, box, ribbon]) => {
       const a = (ang * Math.PI) / 180;
-      return { x: Math.sin(a) * r, y: -0.04, z: Math.cos(a) * r, size, box, ribbon };
+      return { x: Math.sin(a) * r, y: -0.07, z: Math.cos(a) * r, size, box, ribbon };
     });
     // 배경에 내리는 눈
     this.snow = Array.from({ length: 70 }, () => ({ x: rnd(), y: rnd(), r: 0.6 + rnd() * 1.8, v: 0.02 + rnd() * 0.05, drift: rnd() * 6.28 }));
@@ -209,14 +209,14 @@ export class LedTree3D {
     this.canvas.width = Math.round(this.w * dpr);
     this.canvas.height = Math.round(this.h * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.scale = Math.min(this.w * 0.95, this.h * 0.82);
+    this.scale = Math.min(this.w * 0.92, this.h * 0.76);
   }
 
   project(p) {
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
     let x = p.x * cy + p.z * sy;
     let z = -p.x * sy + p.z * cy;
-    let y = p.y - 0.47;
+    let y = p.y - 0.44;
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     const y2 = y * cp - z * sp;
     const z2 = y * sp + z * cp;
@@ -330,7 +330,7 @@ export class LedTree3D {
     g.globalAlpha = 1;
 
     // 바닥 그림자
-    const ground = this.project({ x: 0, y: -0.04, z: 0 });
+    const ground = this.project({ x: 0, y: -0.07, z: 0 });
     const sh = g.createRadialGradient(ground.sx, ground.sy, 0, ground.sx, ground.sy, this.scale * 0.48);
     sh.addColorStop(0, "rgba(0,0,0,.45)");
     sh.addColorStop(1, "rgba(0,0,0,0)");
@@ -343,24 +343,52 @@ export class LedTree3D {
     g.fill();
     g.restore();
 
-    // 줄기: 아래로 갈수록 살짝 굵어지고, 가운데가 밝은 원통처럼 칠한다. 윗부분은 잎에 가려진다.
-    const tTop = this.project({ x: 0, y: 0.04, z: 0 });
-    const tw0 = this.scale * 0.022, tw1 = this.scale * 0.032;
-    const bark = g.createLinearGradient(ground.sx - tw1, 0, ground.sx + tw1, 0);
-    bark.addColorStop(0, "#1a0f08");
-    bark.addColorStop(0.45, "#5a3a22");
-    bark.addColorStop(1, "#1a0f08");
-    g.fillStyle = bark;
+    // 줄기: 가지 속 그늘에서 시작해 아래로 굵어지고, 땅에 닿는 곳은 뿌리처럼 살짝 퍼진다
+    const tTop = this.project({ x: 0, y: 0.14, z: 0 });
+    const tw0 = this.scale * 0.026, tw1 = this.scale * 0.034, flare = this.scale * 0.052;
+    const tH = ground.sy - tTop.sy;
+    g.save();
     g.beginPath();
     g.moveTo(tTop.sx - tw0, tTop.sy);
     g.lineTo(tTop.sx + tw0, tTop.sy);
-    g.lineTo(ground.sx + tw1, ground.sy);
-    g.quadraticCurveTo(ground.sx, ground.sy + tw1 * 0.35, ground.sx - tw1, ground.sy);
+    g.bezierCurveTo(ground.sx + tw1, ground.sy - tH * 0.4, ground.sx + tw1, ground.sy - tH * 0.12, ground.sx + flare, ground.sy);
+    g.quadraticCurveTo(ground.sx, ground.sy + tw1 * 0.3, ground.sx - flare, ground.sy);
+    g.bezierCurveTo(ground.sx - tw1, ground.sy - tH * 0.12, ground.sx - tw1, ground.sy - tH * 0.4, tTop.sx - tw0, tTop.sy);
     g.closePath();
+    const bark = g.createLinearGradient(ground.sx - flare, 0, ground.sx + flare, 0);
+    bark.addColorStop(0, "#140a05");
+    bark.addColorStop(0.38, "#4a2f1c");
+    bark.addColorStop(0.5, "#6b4528");
+    bark.addColorStop(0.68, "#3a2414");
+    bark.addColorStop(1, "#0f0804");
+    g.fillStyle = bark;
     g.fill();
+    g.clip();
+    // 세로 나무결
+    g.strokeStyle = "rgba(20,10,4,.55)";
+    g.lineWidth = Math.max(0.8, this.scale * 0.003);
+    for (const dx of [-0.5, -0.15, 0.25, 0.55]) {
+      g.beginPath();
+      g.moveTo(tTop.sx + dx * tw0, tTop.sy);
+      g.quadraticCurveTo(ground.sx + dx * tw1 * 1.1, ground.sy - tH * 0.5, ground.sx + dx * flare, ground.sy);
+      g.stroke();
+    }
+    // 위쪽은 가지 그늘에 잠기고, 아래쪽은 트리 불빛을 받아 살짝 따뜻해진다
+    const shadeV = g.createLinearGradient(0, tTop.sy, 0, ground.sy);
+    shadeV.addColorStop(0, "rgba(10,15,31,1)");
+    shadeV.addColorStop(0.2, "rgba(10,15,31,.8)");
+    shadeV.addColorStop(0.55, "rgba(5,8,16,.25)");
+    shadeV.addColorStop(1, "rgba(255,190,110,.12)");
+    g.fillStyle = shadeV;
+    g.fillRect(ground.sx - flare, tTop.sy, flare * 2, tH + tw1);
+    g.restore();
 
     // 선물 상자: 트리 뒤쪽은 잎보다 먼저, 앞쪽은 잎 다음에 그린다
+    // 선물 상자는 바닥에 놓인 채로 두고, 트리가 돌아도 따라 돌지 않는다
+    const yaw = this.yaw;
+    this.yaw = 0;
     const gifts = this.gifts.map((b) => ({ b, p: this.project(b) })).sort((a, b) => a.p.z - b.p.z);
+    this.yaw = yaw;
     for (const it of gifts) if (it.p.z < 0) this.drawGift(it.b, it.p);
 
     // 잎: 뒤에서 앞으로
