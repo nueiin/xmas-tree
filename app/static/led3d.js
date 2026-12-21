@@ -86,6 +86,35 @@ export class LedTree3D {
     this._ro.disconnect();
   }
 
+  /**
+   * 크리스마스 공개 연출 (약 6초).
+   * 꺼진 트리 → 아래에서 위로 전구가 차례로 켜짐 → 꼭대기 별 점화와 빛 폭발 →
+   * 불빛(오너먼트)이 하나씩 톡톡 튀어나옴 → 금빛 불꽃이 쏟아짐. 트리는 그동안 한 바퀴 돈다.
+   * @returns {Promise<void>} 연출이 끝나면 풀린다
+   */
+  reveal() {
+    if (this.reduced) return Promise.resolve();
+    const now = performance.now();
+    this._reveal = { start: now };
+    // 오너먼트는 별이 켜진 뒤 0.12초 간격으로 하나씩
+    const order = [...this.ornaments].sort((a, b) => a.height - b.height);
+    order.forEach((o, i) => { o._popAt = now + 3000 + i * 120; o._born = null; });
+    this._particles = [];
+    return new Promise((r) => setTimeout(() => { this._reveal = null; r(); }, 3000 + order.length * 120 + 2500));
+  }
+
+  /** 공개 연출 경과 시간(초). 연출 중이 아니면 null */
+  _rt() { return this._reveal ? (performance.now() - this._reveal.start) / 1000 : null; }
+
+  _burst(x, y, n, speed) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = speed * (0.4 + Math.random());
+      this._particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.4, life: 1,
+        decay: 0.006 + Math.random() * 0.01, color: ["#ffd98a", "#fff3cf", "#ff9aa8", "#9ad7ff"][i % 4], size: 1 + Math.random() * 2 });
+    }
+  }
+
   setOrnaments(list) { this.ornaments = list; }
   addOrnament(o) { this.ornaments = [...this.ornaments.filter((x) => x.id !== o.id), o]; o._born = performance.now(); }
   removeOrnament(id) { this.ornaments = this.ornaments.filter((o) => o.id !== id); }
@@ -229,6 +258,9 @@ export class LedTree3D {
     const idle = !this.lastInteract || t - this.lastInteract > 2500;
     if (!this.reduced) {
       this.yaw += this.vel;
+      // 공개 연출 동안 트리가 빠르게 돌다가 서서히 멈춘다 (약 한 바퀴)
+      const rt = this._rt();
+      if (rt !== null && rt < 6) this.yaw += 0.035 * (1 - rt / 6);
       this.vel *= 0.92;
       if (this.opts.autoRotate && idle && Math.abs(this.vel) < 0.001) this.yaw += 0.004;
     }
@@ -268,11 +300,18 @@ export class LedTree3D {
     for (const o of this.ornaments) items.push({ kind: "orn", o, p: this.project(surfacePoint(o.height, o.angle)) });
     items.sort((a, b) => a.p.z - b.p.z);
 
+    const rt = this._rt();
+    // 공개 연출: 0.4~2.6초 동안 아래(y=0)에서 위(y=0.9)로 전구가 켜진다
+    const lightOn = (y) => (rt === null ? 1 : Math.max(0, Math.min(1, ((rt - 0.4) / 2.2 - y / 0.9) * 8 + 1)));
     for (const it of items) {
       const depth = (it.p.z + 0.45) / 0.9; // 0 뒤 ~ 1 앞
       if (it.kind === "light") {
+        const on = lightOn(it.l.y);
+        if (on <= 0) continue;
+        // 막 켜진 전구는 잠깐 더 밝게 번쩍인다
+        const flash = on < 1 ? 1.8 : 1;
         const tw = 0.55 + 0.45 * Math.sin(time * it.l.speed + it.l.phase);
-        const a = (0.15 + 0.85 * depth) * (0.35 + 0.65 * tw);
+        const a = Math.min(1, (0.15 + 0.85 * depth) * (0.35 + 0.65 * tw) * on * flash);
         const k = it.p.f * (this.scale / 360);
         const size = (5 + 4 * depth) * k;
         g.globalCompositeOperation = "lighter";
@@ -286,18 +325,64 @@ export class LedTree3D {
         g.globalAlpha = 1;
         g.globalCompositeOperation = "source-over";
       } else {
+        if (it.o._popAt) {
+          if (performance.now() < it.o._popAt) continue;
+          if (!it.o._born) {
+            it.o._born = it.o._popAt;
+            this._burst(it.p.sx, it.p.sy, 14, 2.2);
+          }
+        }
         this.drawOrnament(it.o, it.p, depth, time);
       }
     }
 
-    // 꼭대기 별
+    // 꼭대기 별 (공개 연출에서는 2.6초에 점화)
     const top = this.project({ x: 0, y: 0.98, z: 0 });
-    g.globalCompositeOperation = "lighter";
-    const pulse = 1 + 0.12 * Math.sin(time * 2);
-    const ss = this.scale * 0.1 * pulse;
-    g.drawImage(glowSprite("#ffd98a", 96), top.sx - ss, top.sy - ss, ss * 2, ss * 2);
-    g.globalCompositeOperation = "source-over";
-    this.drawStar(top.sx, top.sy, this.scale * 0.045, "#fff3cf");
+    const starOn = rt === null ? 1 : Math.max(0, Math.min(1, (rt - 2.6) / 0.3));
+    if (rt !== null && rt >= 2.6 && !this._reveal.starBurst) {
+      this._reveal.starBurst = true;
+      this._burst(top.sx, top.sy, 120, 5);
+    }
+    if (starOn > 0) {
+      g.globalCompositeOperation = "lighter";
+      const pulse = 1 + 0.12 * Math.sin(time * 2);
+      // 점화 직후 1초 동안 크게 번쩍이며 빛줄기가 퍼진다
+      const boom = rt !== null && rt > 2.6 && rt < 3.8 ? 1 + 3 * Math.sin(((rt - 2.6) / 1.2) * Math.PI) : 1;
+      const ss = this.scale * 0.1 * pulse * boom;
+      g.globalAlpha = starOn;
+      g.drawImage(glowSprite("#ffd98a", 96), top.sx - ss, top.sy - ss, ss * 2, ss * 2);
+      if (boom > 1) {
+        g.strokeStyle = "#ffe9b0";
+        g.lineWidth = 2;
+        g.globalAlpha = (boom - 1) / 3 * 0.6;
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2 + time;
+          g.beginPath();
+          g.moveTo(top.sx, top.sy);
+          g.lineTo(top.sx + Math.cos(a) * ss * 1.6, top.sy + Math.sin(a) * ss * 1.6);
+          g.stroke();
+        }
+      }
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = "source-over";
+      this.drawStar(top.sx, top.sy, this.scale * 0.045 * (0.6 + 0.4 * starOn), "#fff3cf");
+    }
+
+    // 금빛 불꽃 입자 (중력으로 떨어지며 사라진다)
+    if (this._particles?.length) {
+      g.globalCompositeOperation = "lighter";
+      for (const q of this._particles) {
+        q.x += q.vx; q.y += q.vy; q.vy += 0.06; q.vx *= 0.99; q.life -= q.decay;
+        g.globalAlpha = Math.max(0, q.life);
+        g.fillStyle = q.color;
+        g.beginPath();
+        g.arc(q.x, q.y, q.size * (this.scale / 360), 0, Math.PI * 2);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = "source-over";
+      this._particles = this._particles.filter((q) => q.life > 0);
+    }
 
     // 고른 위치 표시
     if (this.opts.pickMode && this.pick) {

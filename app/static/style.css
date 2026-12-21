@@ -145,3 +145,8 @@ button { cursor: pointer; }
 .notify-actions { display: flex; gap: 8px; }
 .notify-actions a { display: inline-flex; align-items: center; text-decoration: none; }
 .preview-link { display: inline-flex; align-items: center; text-decoration: none; flex: none; }
+
+/* 크리스마스 공개: 메시지 카드가 트리 연출(약 3초) 뒤 하나씩 떠오른다 */
+.message { animation: message-in 0.6s cubic-bezier(.2,.8,.3,1.2) both; animation-delay: calc(3.2s + var(--i, 0) * 0.15s); }
+@keyframes message-in { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .message { animation: none; } }

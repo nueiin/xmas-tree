@@ -141,13 +141,16 @@ async function startAdminPreview() {
   $("open-form").hidden = true;
   renderMessages(data.messages);
   $("preview-banner").hidden = false;
-  $("opened").scrollIntoView({ behavior: "smooth", block: "start" });
+  window.scrollTo({ top: 0 });
+  // 트리 연출을 먼저 보여 주고, 메시지가 떠오를 즈음 아래로 내려간다
+  setTimeout(() => $("opened").scrollIntoView({ behavior: "smooth", block: "start" }), 3000);
+  led.reveal();
 }
 
 function renderMessages(list) {
   $("messages").replaceChildren(...(list.length
-    ? list.map((m) =>
-        el("article", { class: "message" }, kindDot(m.kind, 14),
+    ? list.map((m, i) =>
+        el("article", { class: "message", style: `--i:${Math.min(i, 20)}` }, kindDot(m.kind, 14),
           el("div", { style: "min-width:0" }, el("b", {}, m.author_name), el("p", {}, m.message))))
     : [el("p", { class: "muted" }, "아직 달린 불빛이 없어요.")]));
   $("opened").hidden = false;
@@ -185,6 +188,8 @@ $("copy").addEventListener("click", async () => {
     onPickMiss: () => { $("write-error").textContent = "트리 위를 눌러 주세요"; },
   });
   tree.ornaments.forEach((o) => addOrnament(o));
+  // 25일 0시 이후에는 누가 열든 트리가 화려하게 켜진다 (관리자 미리보기는 아래에서 따로 켠다)
+  if (tree.is_unlocked) led.reveal();
   ornamentCount = tree.ornament_count;
   renderCount();
   renderKinds();
