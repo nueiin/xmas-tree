@@ -7,6 +7,7 @@ const carol = mountCarolButton({ song: "jingle" });
 const slug = decodeURIComponent(location.pathname.split("/").pop());
 let tree, led, kind = "ball", ornamentCount = 0, isOwner = false;
 let countdownTimer;
+let ownerChecked = false; // 로그인한 사람이 트리 주인인지 확인이 끝났는지
 const known = new Set(); // 이미 그린 오너먼트 id (내 POST 응답과 WS 이벤트가 겹쳐도 한 번만)
 
 // ---------- 렌더링 ----------
@@ -34,12 +35,33 @@ function startCountdown(seconds) {
     $("cd-s").textContent = pad(left % 60);
     if (left === 0) {
       clearInterval(timer);
-      $("countdown-label").textContent = "메리 크리스마스! 메시지가 열렸어요";
-      if (isOwner) loadMessages();
+      if (tree.is_unlocked) markOpened();
+      else waitForOpen();
     }
   };
   const timer = (countdownTimer = setInterval(tick, 1000));
   tick();
+}
+
+function markOpened() {
+  $("countdown-label").textContent = "메리 크리스마스! 메시지가 열렸어요";
+}
+
+// 화면을 켜 둔 채 0시를 맞은 경우. 브라우저 카운트다운은 서버보다 1초쯤 먼저 끝날 수 있으므로,
+// 서버가 열렸다고 답할 때까지 다시 물어본 뒤에 공개 연출과 메시지를 보여 준다.
+async function waitForOpen() {
+  $("countdown-label").textContent = "곧 열려요";
+  for (let wait = 1000; ; wait = Math.min(wait * 1.5, 10000)) {
+    const fresh = await api(`/api/trees/${encodeURIComponent(slug)}`, { token: null }).catch(() => null);
+    if (fresh?.is_unlocked) break;
+    await new Promise((r) => setTimeout(r, wait));
+  }
+  tree = { ...tree, is_unlocked: true };
+  markOpened();
+  led.festive = true;
+  showReveal();
+  if (isOwner) loadMessages();
+  else renderOwnerHint();
 }
 
 // ---------- 실시간 ----------
@@ -167,8 +189,18 @@ async function loadMessages() {
   try {
     renderMessages(await api(`/api/trees/${encodeURIComponent(slug)}/messages`));
   } catch (err) {
-    if (err.status !== 423) console.warn(err);
+    // 공개 직전 1초 안에 불러오면 아직 잠겨 있을 수 있다. 조용히 넘기지 않고 다시 불러온다.
+    if (err.status === 423) setTimeout(loadMessages, 1000);
+    else if (err.status === 401) { isOwner = false; renderOwnerHint(); } // 화면을 켜 둔 사이 로그인이 풀린 경우
+    else console.warn(err);
   }
+}
+
+// 로그인은 24시간 뒤 풀리고 카카오톡 안 브라우저는 로그인을 따로 저장한다.
+// 그래서 주인이어도 손님으로 보일 수 있으니, 공개된 뒤에는 로그인하면 볼 수 있다고 알려 준다.
+function renderOwnerHint() {
+  const hint = $("owner-hint"); // 배포 직후 예전 HTML이 캐시에 남아 있으면 없을 수 있다
+  if (hint) hint.hidden = !(ownerChecked && tree.is_unlocked && !isOwner);
 }
 
 $("copy").addEventListener("click", async () => {
@@ -218,6 +250,8 @@ function endSkeleton() {
     const mine = await api("/api/trees/me").catch(() => []);
     isOwner = mine.some((t) => t.slug === slug);
   }
+  ownerChecked = true;
+  renderOwnerHint();
   if (isOwner) {
     $("share").hidden = false;
     $("carol-pick-wrap").hidden = false;
